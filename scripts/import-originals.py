@@ -11,7 +11,9 @@
   uv run --with azure-storage-blob --with azure-identity \\
     python scripts/import-originals.py --account <名前> [--execute] \\
     --lake <源>/<取得日>/<ファイル> の親フォルダ \\
-    --run <源>/<実行ID> のフォルダ(jgkg.collection_runs が作ったもの)
+    --run <収集ID>/<実行ID> のフォルダ(jgkg.collection_runs が作ったもの)
+
+断った物が1つでもあれば、ほかを送ったうえで、0以外で終わる。
 """
 
 from __future__ import annotations
@@ -25,21 +27,21 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+# 名前は、出典の登録(jgkg.sources.SOURCES)と同じものを使う。
 ALLOWED = (
     "egov-law",
     "egov-law-data",
     "houjin-bangou",
     "rs-system",
     "rs-system-api",
-    "rs-project-details",
+    "rs-system-api-details",
 )
 UNKNOWN = "不明"
 WORKERS = 8
 
 
-def sha256_of(path: Path) -> str:
-    with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+def _sha256(body: bytes) -> str:
+    return hashlib.sha256(body).hexdigest()
 
 
 def _row(source: str, item: str, digest: str, path: Path, fetched_on: str, known: dict) -> dict:
@@ -61,51 +63,56 @@ def _row(source: str, item: str, digest: str, path: Path, fetched_on: str, known
 def plan(lake: Path) -> tuple[list[dict], list[str]]:
     """置く物の台帳の行と、断った物の名前。レイクの形は `<源>/<取得日>/<ファイル>`。"""
     rows, refused = [], []
-    for path in sorted(lake.glob("*/*/*")):
+    for path in sorted(lake.rglob("*")):
         if not path.is_file() or path.name.endswith(".meta.json"):
             continue
-        source, fetched_on = path.parts[-3], path.parts[-2]
-        if source not in ALLOWED:
-            refused.append(f"{source}/{fetched_on}/{path.name}")
+        parts = path.relative_to(lake).parts
+        if len(parts) != 3 or parts[0] not in ALLOWED:
+            refused.append("/".join(parts))
             continue
-        digest = sha256_of(path)
-        meta_path = path.with_name(path.name + ".meta.json")
-        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        if meta and meta["sha256"] != digest:
-            raise ValueError(f"記録のsha256と中身が違う: {source}/{fetched_on}/{path.name}")
-        rows.append(_row(source, path.name, digest, path, fetched_on, meta))
+        source, fetched_on, name = parts
+        datetime.date.fromisoformat(fetched_on)
+        # 記録(.meta.json)の無いファイルは、取得が途中で止まった残りかもしれない(jgkg.lake)。
+        meta_path = path.with_name(name + ".meta.json")
+        if not meta_path.exists():
+            refused.append("/".join(parts))
+            continue
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        digest = _sha256(path.read_bytes())
+        if meta["sha256"] != digest:
+            raise ValueError(f"記録のsha256と中身が違う: {'/'.join(parts)}")
+        rows.append(_row(source, name, digest, path, fetched_on, meta))
     return rows, refused
 
 
 def plan_run(folder: Path) -> tuple[list[dict], list[str]]:
-    """収集の実行1回分。鍵とファイルとURLの対応は `run.json` にしか無いので、それも置く。"""
-    source, run_id = folder.resolve().parts[-2:]
+    """収集の実行1回分。鍵とファイルとURLの対応は `run.json` にしか無いので、それも置く。
+
+    途中で止まった実行も受け取る(取得済みの原本は使える)。状態は台帳の行に残す。
+    """
+    run_id = folder.resolve().name
+    record = folder / "run.json"
+    body = record.read_bytes()
+    state = json.loads(body)
+    source = state["source_id"]
     if source not in ALLOWED:
         return [], [f"{source}/{run_id}"]
-    record = folder / "run.json"
-    state = json.loads(record.read_text(encoding="utf-8"))
     snapshots = [{"key": k, **s} for k, s in state["snapshots"].items()]
     snapshots += state.get("snapshot_history", [])
     rows, digests = [], {}
     for s in snapshots:
         path = folder / s["filename"]
         if path not in digests:
-            digests[path] = sha256_of(path)
+            digests[path] = _sha256(path.read_bytes())
         if digests[path] != s["sha256"]:
             raise ValueError(f"記録のsha256と中身が違う: {source}/{run_id}/{path.name}")
-        rows.append(
-            _row(
-                source,
-                s["key"],
-                s["sha256"],
-                path,
-                s["fetched_at"][:10],
-                {"url": s["url"], "http_status": s["status_code"]},
-            )
-        )
-    rows.append(_row(source, f"{run_id}/run.json", sha256_of(record), record, state["started_at"][:10], {}))
-    known = {record, *digests, folder / ".lock"}
-    refused = [f"{source}/{run_id}/{p.name}" for p in sorted(folder.iterdir()) if p not in known]
+        known = {"url": s["url"], "http_status": s["status_code"]}
+        rows.append(_row(source, s["key"], s["sha256"], path, s["fetched_at"][:10], known))
+    rows.append(_row(source, "run.json", _sha256(body), record, state["started_at"][:10], {}))
+    for row in rows:
+        row |= {"run_id": run_id, "run_status": state["status"]}
+    expected = {record, *digests, folder / ".lock"}
+    refused = [f"{source}/{run_id}/{p.name}" for p in sorted(folder.iterdir()) if p not in expected]
     return rows, refused
 
 
@@ -113,10 +120,13 @@ def _upload(raw, row: dict) -> str:
     """1つ送り、読み戻して中身のsha256を確かめる。送ったつもりで終わらせない。"""
     from azure.core.exceptions import ResourceExistsError
 
+    # 確かめたバイト列を、そのまま送る。開き直すと、その間に変わった中身を違う名前で置きうる。
+    body = row["path"].read_bytes()
+    if _sha256(body) != row["sha256"]:
+        raise ValueError(f"計画の後に中身が変わった: {row['blob']}")
     blob = raw.get_blob_client(row["blob"])
     try:
-        with row["path"].open("rb") as f:
-            blob.upload_blob(f, overwrite=False, metadata={"sha256": row["sha256"]})
+        blob.upload_blob(body, overwrite=False, metadata={"sha256": row["sha256"]})
         result = "uploaded"
     except ResourceExistsError:
         result = "already-there"
@@ -139,7 +149,11 @@ def main(argv: list[str]) -> int:
         ap.error("--lake か --run が要る")
 
     rows, refused = [], []
-    for found, no in [*map(plan, args.lake), *map(plan_run, args.run)]:
+    for read, folder in [*((plan, f) for f in args.lake), *((plan_run, f) for f in args.run)]:
+        found, no = read(folder)
+        if not found and not no:
+            print(f"何も無い: {folder}", file=sys.stderr)
+            return 1
         rows += found
         refused += no
     blobs = {r["blob"]: r for r in rows}
@@ -149,9 +163,8 @@ def main(argv: list[str]) -> int:
         print(f"  置く {source} {n}件")
     for name in refused:
         print(f"  断る {name}")
-    if not rows:
-        print("置く物が無い", file=sys.stderr)
-        return 1
+    for run_id, status in sorted({(r["run_id"], r["run_status"]) for r in rows if "run_id" in r}):
+        print(f"  実行 {run_id}: {status}")
     if not args.execute:
         print("--execute が無いので、何も送っていない")
         return 0
@@ -161,7 +174,7 @@ def main(argv: list[str]) -> int:
 
     svc = BlobServiceClient(
         f"https://{args.account}.blob.core.windows.net",
-        credential=AzureCliCredential(),
+        credential=AzureCliCredential(process_timeout=60),
         max_single_put_size=1024 * 1024 * 1024,
         connection_timeout=600,
         read_timeout=600,
@@ -185,7 +198,7 @@ def main(argv: list[str]) -> int:
     for result, n in Counter(results.values()).items():
         print(f"  {result} {n}件")
     print(f"{len(blobs)}件を読み戻して確かめ、台帳 {now}.jsonl に{len(lines)}行を書いた")
-    return 0
+    return 1 if refused else 0
 
 
 if __name__ == "__main__":
