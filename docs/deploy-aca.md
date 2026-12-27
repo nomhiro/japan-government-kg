@@ -42,14 +42,14 @@
 **以下の記述は「一度も実行されていない」状態のときに書かれたものである。
 実際に実行した結果を先に書く。**
 
-**実配備が成功した。** 作ったもの(すべてリソースグループ `rg-jgkg` の中。
-`az group delete --name rg-jgkg` 1つで消せる):
+**実配備が成功した。** 作ったもの(すべて1つのリソースグループの中。
+リソースグループを消せば、全部消える):
 
 | リソース | 値 |
 |---|---|
-| リソースグループ | `rg-jgkg`(`japaneast`) |
-| ACR | `acrjgkg`(Basic) |
-| Container Apps 環境 | `cae-jgkg`。**`--logs-destination none`** で作った(Log Analyticsを作らない=課金を増やさない判断。必要になれば後から `az containerapp env update` で足せる) |
+| リソースグループ | `<リソースグループ名>`(`japaneast`) |
+| ACR | `<ACR名>`(Basic) |
+| Container Apps 環境 | `<環境名>`。**`--logs-destination none`** で作った(Log Analyticsを作らない=課金を増やさない判断。必要になれば後から `az containerapp env update` で足せる) |
 | Container App | `jgkg` |
 
 **実測した数字**(controllerが自分で測った):
@@ -213,7 +213,7 @@ ENV_ID=$(az containerapp env show \
 資格情報は依然として一切書かない。
 
 ```bash
-IDENTITY_NAME="id-jgkg-acrpull"
+IDENTITY_NAME="<ID名>"
 
 az identity create \
   --name "$IDENTITY_NAME" --resource-group "$RESOURCE_GROUP" --location "$LOCATION"

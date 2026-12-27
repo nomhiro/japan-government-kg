@@ -6032,13 +6032,13 @@ controllerが `docs/deploy-aca.md` の手順に沿って実配備した。
 
 | リソース | 値 |
 |---|---|
-| リソースグループ | `rg-jgkg`(`japaneast`) |
-| ACR | `acrjgkg`(Basic) |
-| Container Apps 環境 | `cae-jgkg`。**`--logs-destination none`** |
+| リソースグループ | `<リソースグループ名>`(`japaneast`) |
+| ACR | `<ACR名>`(Basic) |
+| Container Apps 環境 | `<環境名>`。**`--logs-destination none`** |
 | Container App | `jgkg` |
 | API | `https://jgkg.gentlemeadow-d9ba6656.japaneast.azurecontainerapps.io` |
 
-**`az group delete --name rg-jgkg` 1つで全部消える。**
+**リソースグループを消せば全部消える。**
 「元に戻せる形で作る」ことを設計の条件にした。
 
 **`--logs-destination none` の判断**: Log Analyticsワークスペースを
@@ -6083,7 +6083,7 @@ HTTPリクエストでレプリカを起こしたら通った。
 
 ```
 InvalidEnvironmentId: EnvironmentId
-'C:/Program Files/Git/subscriptions/<subscription-id>/managedEnvironments/cae-jgkg'
+'C:/Program Files/Git/subscriptions/<subscription-id>/managedEnvironments/<環境名>'
 is invalid.
 ```
 
@@ -6201,7 +6201,7 @@ latestRevision   : None
 
 **Container Appは空の抜け殻になっていた。** 環境も
 `ManagedClusterSuspended: The compute resource for managed environment
-cae-jgkg has been suspended due to no container applications.`
+<環境名> has been suspended due to no container applications.`
 
 ### 原因は私の検証の穴である
 
@@ -6240,7 +6240,7 @@ cae-jgkg has been suspended due to no container applications.`
 資格情報を書かないという本質は変わらない。
 
 ```
-az identity create --name id-jgkg-acrpull --resource-group rg-jgkg
+az identity create --name <ID名> --resource-group <リソースグループ名>
 az role assignment create --assignee-object-id <principalId> \
   --assignee-principal-type ServicePrincipal \
   --scope <ACRのID> --role AcrPull
@@ -6336,14 +6336,14 @@ UIに置かない」**である。今回の依頼はUIへの投資に見える�
 
 | もの | 値 |
 |---|---|
-| Foundry | `aif-jgkg`(`rg-jgkg`・japaneast・AIServices S0) |
-| エンドポイント | `https://aif-jgkg.cognitiveservices.azure.com/` |
+| Foundry | `<Foundry名>`(`<リソースグループ名>`・japaneast・AIServices S0) |
+| エンドポイント | `https://<Foundry名>.cognitiveservices.azure.com/` |
 | 配備モデル | **`gpt-5.6-luna`**(2026-07-09・GlobalStandard・容量100) |
-| 認証 | **ユーザー割り当てマネージドID**(`id-jgkg-acrpull`)に `Cognitive Services OpenAI User` を付与済み。**キーは一切使わない** |
+| 認証 | **ユーザー割り当てマネージドID**(`<ID名>`)に `Cognitive Services OpenAI User` を付与済み。**キーは一切使わない** |
 | 応答確認 | 200。「政府知識網」を返した |
 
 **別プロジェクトのFoundryに相乗りしなかった理由**: 公開財のプロジェクトを
-無関係な事業のリソースに結び付けない。`rg-jgkg` を消せば全部消える性質を保つ。
+無関係な事業のリソースに結び付けない。`<リソースグループ名>` を消せば全部消える性質を保つ。
 
 **`gpt-5.6-luna` を選んだ理由**: japaneastで `GlobalStandard` が使え、
 ユーザーが既に別プロジェクトで使っている系列。**政府データについて誤った
@@ -7396,7 +7396,7 @@ HTTPは200、道具は`get_ontology`を1回呼んでいる。**LLMは繋がっ�
 `docker/api.Dockerfile`のCOPYを足さなかった。
 
 ```
-$ docker run --rm --entrypoint sh acrjgkg.azurecr.io/jgkg-api:… -c 'ls /app'
+$ docker run --rm --entrypoint sh <ACR名>.azurecr.io/jgkg-api:… -c 'ls /app'
 pyproject.toml
 src
 uv.lock
@@ -8358,7 +8358,7 @@ OWLの変化は `dcterms:title` 1行だけで、KGの作り直しは要らない
   1.34GBのFusekiイメージは起動しなかった(利用者の他の作業を止める副作用を
   取らない判断)。配備後に本番で自分で確かめる(統制9)。
 - **本番に配備した(2026-09-13)。** 利用者の許可を得て
-  `acrjgkg.azurecr.io/jgkg-api:2026-09-13-describing-values` に差し替えた。
+  `<ACR名>.azurecr.io/jgkg-api:2026-09-13-describing-values` に差し替えた。
   リビジョン `jgkg--0000006`・`provisioningState: Succeeded`・
   `healthState: Healthy`・`RunningAtMaxScale`(裁定B91: 宣言状態と挙動の両方を見る)。
   **実データで確認した**: `/neighborhood/budget/2025/2841?depth=2` の48ノードのうち
