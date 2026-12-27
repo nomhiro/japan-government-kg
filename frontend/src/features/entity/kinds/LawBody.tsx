@@ -5,7 +5,15 @@ import type { JSX } from "react";
 import type { EntityDetailResponse } from "../../../api/client";
 import { Section, Stat } from "../../../components/ui";
 import { enumValueLabel } from "../../../labels";
-import { firstAttributeValue, omitRelationshipTypes, relationshipsGroupedFromTypes, relationshipsOfType } from "../entity-model";
+import {
+  countLabel,
+  emptyLabelFor,
+  firstAttributeValue,
+  incomingTotal,
+  omitRelationshipTypes,
+  relationshipsGroupedFromTypes,
+  relationshipsOfType,
+} from "../entity-model";
 import { Relationships } from "../Relationships";
 
 const JURISDICTION_TYPES = ["Ministry", "GovernmentOrgan", "AbolishedGovernmentOrgan", "Organization"] as const;
@@ -22,6 +30,8 @@ export function LawBody({ entity }: { entity: EntityDetailResponse }): JSX.Eleme
   const jurisdictionCount = Object.values(jurisdictionByType).reduce((n, rs) => n + rs.length, 0);
 
   const basisFor = relationshipsOfType(entity, "BudgetProject", { predicate: "basisLaw", direction: "incoming" });
+
+  const basisForTotal = incomingTotal(entity, "BudgetProject", "basisLaw");
 
   const consumed = [...JURISDICTION_TYPES, "BudgetProject"];
   const rest = omitRelationshipTypes(entity.relationships, consumed);
@@ -40,10 +50,13 @@ export function LawBody({ entity }: { entity: EntityDetailResponse }): JSX.Eleme
 
       <Section
         title="根拠とする事業"
-        eyebrow={`${basisFor.length}件`}
+        eyebrow={countLabel(basisFor.length, basisForTotal)}
         note="法令の改正記録(LawRevision)はナレッジグラフ上で辺を持たないため、この一覧やグラフには現れません。"
       >
-        <Relationships relationships={{ BudgetProject: basisFor }} emptyLabel="この法令を根拠とする予算事業は記録されていません。" />
+        <Relationships
+          relationships={{ BudgetProject: basisFor }}
+          emptyLabel={emptyLabelFor(basisForTotal, "この法令を根拠とする予算事業は記録されていません。")}
+        />
       </Section>
 
       {Object.keys(rest).length > 0 ? (

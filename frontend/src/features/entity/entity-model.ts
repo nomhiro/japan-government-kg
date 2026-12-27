@@ -139,6 +139,43 @@ export function omitRelationshipTypes(
   return out;
 }
 
+/**
+ * 入ってくる関係の、上限で切る前の件数(裁定B122)。
+ * `incoming_totals`を返さない古いAPIに当たったときは、画面を落とさず0として扱う。
+ */
+export function incomingTotal(entity: EntityDetailResponse, typeName: string, predicate: string): number {
+  return (entity.incoming_totals ?? []).find((t) => t.type === typeName && t.predicate === predicate)?.total ?? 0;
+}
+
+/** 節の件数の書き方。取れた分が全部でなければ、本当の件数も書く。 */
+export function countLabel(shown: number, total: number): string {
+  return total > shown ? `全${total}件のうち${shown}件` : `${shown}件`;
+}
+
+/** 1件も出せないときの文。「0件」と「まだ取得していない」を混ぜない。 */
+export function emptyLabelFor(total: number, noneLabel: string): string {
+  return total > 0 ? `${total}件の記録があります。この画面にはまだ取得していません。` : noneLabel;
+}
+
+export interface UnfetchedIncoming {
+  readonly predicate: string;
+  readonly type: string;
+  readonly total: number;
+  readonly shown: number;
+}
+
+/** 入ってくる関係のうち、まだ全部は取得していない(述語, 型)の組。 */
+export function unfetchedIncoming(entity: EntityDetailResponse): UnfetchedIncoming[] {
+  return (entity.incoming_totals ?? [])
+    .map(({ predicate, type, total }) => ({
+      predicate,
+      type,
+      total,
+      shown: relationshipsOfType(entity, type, { predicate, direction: "incoming" }).length,
+    }))
+    .filter((t) => t.total > t.shown);
+}
+
 export function totalRelationshipCount(relationships: EntityDetailResponse["relationships"]): number {
   return Object.values(relationships).reduce((n, rs) => n + rs.length, 0);
 }

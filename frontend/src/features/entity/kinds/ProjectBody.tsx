@@ -4,7 +4,15 @@ import type { JSX } from "react";
 import type { EntityDetailResponse } from "../../../api/client";
 import { Amount, Section, Stat } from "../../../components/ui";
 import { navigate, routeToHash } from "../../../router";
-import { displayLabel, firstAttributeValue, omitRelationshipTypes, relationshipsOfType } from "../entity-model";
+import {
+  countLabel,
+  displayLabel,
+  emptyLabelFor,
+  firstAttributeValue,
+  incomingTotal,
+  omitRelationshipTypes,
+  relationshipsOfType,
+} from "../entity-model";
 import { Relationships } from "../Relationships";
 
 const MINISTRY_LIKE_TYPES = ["Ministry", "GovernmentOrgan", "AbolishedGovernmentOrgan"] as const;
@@ -25,6 +33,11 @@ export function ProjectBody({ entity }: { entity: EntityDetailResponse }): JSX.E
   const expenditures = relationshipsOfType(entity, "Expenditure", { predicate: "project", direction: "incoming" });
   const annualBudgets = relationshipsOfType(entity, "AnnualBudget", { predicate: "project", direction: "incoming" });
   const blocks = relationshipsOfType(entity, "ExpenditureBlock", { predicate: "project", direction: "incoming" });
+
+  const unresolvedTotal = incomingTotal(entity, "UnresolvedReference", "unresolvedFor");
+  const expenditureTotal = incomingTotal(entity, "Expenditure", "project");
+  const annualBudgetTotal = incomingTotal(entity, "AnnualBudget", "project");
+  const blockTotal = incomingTotal(entity, "ExpenditureBlock", "project");
 
   const consumed = [...MINISTRY_LIKE_TYPES, "Law", "UnresolvedReference", "Expenditure", "AnnualBudget", "ExpenditureBlock"];
   const rest = omitRelationshipTypes(entity.relationships, consumed);
@@ -58,28 +71,37 @@ export function ProjectBody({ entity }: { entity: EntityDetailResponse }): JSX.E
         <Relationships relationships={{ Law: basisLaws }} emptyLabel="根拠法令は記録されていません。" />
       </Section>
 
-      {unresolvedBasis.length > 0 ? (
+      {unresolvedBasis.length > 0 || unresolvedTotal > 0 ? (
         <Section
           title="未解決の根拠"
           note="元データに根拠法令らしい記述はありましたが、正準の法令IDに対応付けできませんでした。"
         >
-          <Relationships relationships={{ UnresolvedReference: unresolvedBasis }} />
+          <Relationships
+            relationships={{ UnresolvedReference: unresolvedBasis }}
+            emptyLabel={emptyLabelFor(unresolvedTotal, "未解決の根拠の記録はありません。")}
+          />
         </Section>
       ) : null}
 
-      <Section title="支出" eyebrow={`${expenditures.length}件`}>
-        <Relationships relationships={{ Expenditure: expenditures }} emptyLabel="支出の記録はありません。" />
-      </Section>
-
-      <Section title="年度予算" eyebrow={`${annualBudgets.length}件`}>
+      <Section title="支出" eyebrow={countLabel(expenditures.length, expenditureTotal)}>
         <Relationships
-          relationships={{ AnnualBudget: annualBudgets }}
-          emptyLabel="年度ごとの予算の記録はありません。"
+          relationships={{ Expenditure: expenditures }}
+          emptyLabel={emptyLabelFor(expenditureTotal, "支出の記録はありません。")}
         />
       </Section>
 
-      <Section title="支出先ブロック" eyebrow={`${blocks.length}件`}>
-        <Relationships relationships={{ ExpenditureBlock: blocks }} emptyLabel="支出先ブロックの記録はありません。" />
+      <Section title="年度予算" eyebrow={countLabel(annualBudgets.length, annualBudgetTotal)}>
+        <Relationships
+          relationships={{ AnnualBudget: annualBudgets }}
+          emptyLabel={emptyLabelFor(annualBudgetTotal, "年度ごとの予算の記録はありません。")}
+        />
+      </Section>
+
+      <Section title="支出先ブロック" eyebrow={countLabel(blocks.length, blockTotal)}>
+        <Relationships
+          relationships={{ ExpenditureBlock: blocks }}
+          emptyLabel={emptyLabelFor(blockTotal, "支出先ブロックの記録はありません。")}
+        />
       </Section>
 
       {Object.keys(rest).length > 0 ? (

@@ -417,6 +417,86 @@ describe("EntityPage(組織・法令・支出・汎用: 型分岐の配線を確
     expect(screen.getByRole("link", { name: "テスト事業" })).toBeTruthy();
   });
 
+  it("廃止機関: 後継が府省(Ministry)でも、後継機関の節に出る(裁定B122)", async () => {
+    // 直す前は相手の型を`GovernmentOrgan`だけで絞っていた。APIは最も具体的な型
+    // (`Ministry`)で返すので、公開中の版の廃止機関18件すべてで
+    // 「後継機関は記録されていません」と事実と違うことを書いていた。
+    mockedEntityDetail.mockResolvedValue(
+      minimalEntity({
+        type: "AbolishedGovernmentOrgan",
+        label: "テスト旧省",
+        relationships: {
+          Ministry: [
+            {
+              predicate: "succeededBy",
+              direction: "outgoing",
+              related: { id: "m", id_path: "org/1", label: "テスト新省", type: "Ministry" },
+              graph: "g/1",
+            },
+          ],
+        },
+      }),
+    );
+    render(<EntityPage idPath="org/abolished/test" />);
+    await screen.findByRole("heading", { level: 1, name: "テスト旧省" });
+    const section = screen.getByRole("heading", { name: /後継機関/ }).closest("section")!;
+    expect(within(section).getByRole("link", { name: "テスト新省" })).toBeTruthy();
+    expect(screen.queryByText("後継機関は記録されていません。")).toBeNull();
+    // 同じ関係を「その他の関係」で繰り返さない。
+    expect(screen.queryByRole("heading", { name: /その他の関係/ })).toBeNull();
+  });
+
+  it("上限で取れなかった関係を「記録はありません」と書かず、本当の件数を出す(裁定B122)", async () => {
+    mockedEntityDetail.mockResolvedValue(
+      minimalEntity({
+        type: "BudgetProject",
+        label: "テスト事業",
+        relationships: {
+          Expenditure: [
+            {
+              predicate: "project",
+              direction: "incoming",
+              related: { id: "e", id_path: "budget/2025/1/0", label: "テスト支出", type: "Expenditure" },
+              graph: "g/1",
+            },
+          ],
+        },
+        incoming_totals: [
+          { predicate: "project", type: "AnnualBudget", total: 4 },
+          { predicate: "project", type: "Expenditure", total: 70 },
+        ],
+        relationships_limit: 1,
+        relationships_truncated: true,
+      }),
+    );
+    render(<EntityPage idPath="budget/2025/1" />);
+    await screen.findByRole("heading", { level: 1, name: "テスト事業" });
+    const annual = screen.getByRole("heading", { name: /年度予算/ }).closest("section")!;
+    expect(within(annual).getByText("4件の記録があります。この画面にはまだ取得していません。")).toBeTruthy();
+    expect(within(annual).queryByText("年度ごとの予算の記録はありません。")).toBeNull();
+    const spending = screen.getByRole("heading", { name: "支出" }).closest("section")!;
+    expect(within(spending).getByText("全70件のうち1件")).toBeTruthy();
+    // 本当に0件の節は、今までどおり「ありません」と書く。
+    const blocks = screen.getByRole("heading", { name: /支出先ブロック/ }).closest("section")!;
+    expect(within(blocks).getByText("支出先ブロックの記録はありません。")).toBeTruthy();
+  });
+
+  it("節を持たない型の関係も、取れていないことを件数で知らせる(裁定B122)", async () => {
+    // 事業の多い府省では、上限いっぱいまで事業が並び、所管法令が1件も返らない。
+    mockedEntityDetail.mockResolvedValue(
+      minimalEntity({
+        type: "Ministry",
+        label: "テスト省",
+        incoming_totals: [{ predicate: "jurisdiction", type: "Law", total: 475 }],
+        relationships_limit: 200,
+        relationships_truncated: true,
+      }),
+    );
+    render(<EntityPage idPath="org/1" />);
+    await screen.findByRole("heading", { level: 1, name: "テスト省" });
+    expect(screen.getByText(/法令.*全475件のうち0件/)).toBeTruthy();
+  });
+
   it("labelがnullなら「(表示名なし)」と描く(表示名を合成しない。裁定B78/B88)", async () => {
     mockedEntityDetail.mockResolvedValue(minimalEntity({ type: "Organization", label: null }));
     render(<EntityPage idPath="org/test" />);
