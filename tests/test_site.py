@@ -450,6 +450,24 @@ def test_swa_config_covers_exactly_the_paths_that_were_made(tmp_path):
     assert not [r for r in routes if r.startswith("/def/") and "*" in r]
 
 
+def test_swa_config_problems_finds_a_rewrite_that_would_break(tmp_path):
+    """配る前に、設定と実際のファイルの食い違いを見つけること。"""
+    made = site.build(GENERATED, tmp_path)
+    assert site.swa_config_problems(tmp_path) == ["staticwebapp.config.json が無い"]
+    path = site.write_swa_config(made, tmp_path)
+    assert site.swa_config_problems(tmp_path) == []
+
+    config = json.loads(path.read_text(encoding="utf-8"))
+    core = next(r for r in config["routes"] if r["route"] == "/def/core")
+    core["rewrite"] = "/def/law.owl.ttl"
+    config["routes"] = [r for r in config["routes"] if r["route"] != "/def/org"]
+    path.write_text(json.dumps(config), encoding="utf-8")
+    assert site.swa_config_problems(tmp_path) == [
+        "設定に無いパス: /def/org",
+        "読み替え先の中身が違う: /def/core -> /def/law.owl.ttl",
+    ]
+
+
 def test_swa_config_never_answers_an_unknown_path_with_the_app(tmp_path):
     """未知のパスに200でアプリを返さないこと(裁定B113)。"""
     config = site.build_swa_config({"/def/core", "/def/core.owl.ttl"})

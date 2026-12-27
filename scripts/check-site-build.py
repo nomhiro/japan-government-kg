@@ -93,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
         else f"{len(sitemap)} 件",
     )
 
+    swa = site.swa_config_problems(args.out_dir)
+    check("Azure の配信設定が、ビルド成果物の/def/と一致する", not swa, " / ".join(swa))
+
     # --- 裁定B81: /(アプリ)と/def/(語彙の一覧ページ)がビルド成果物にあること ---
     # turtleコンテンツの一致検査(上記)とは独立に確認する——一覧ページ
     # (def/index.html)はturtleではないので`built`(built_def_paths)から

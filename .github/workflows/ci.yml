@@ -229,3 +229,88 @@ jobs:
           fi
           echo "::error::配信は成功したが、本番の検査が通らない。「配信元がビルド成果物を配っていない」なら配備が届いていないか配信漏れ。NG行が「本文がHTML…配信元には正しいバイト列がある」ならCDNに古い応答が居座っている(内容ハッシュを変えるかキャッシュを消すこと)。「本文はHTMLではない」なら配備されたバイト列が実際に違う"
           exit 1
+
+  # ---------------------------------------------------------------------------
+  # 同じサイトを、Azure Static Web Apps にも配る(裁定B129)
+  #
+  # 本番のDNSはまだCloudflareを指している。切り替えの日に中身が古くないように、
+  # mainへ入るたびに両方へ配り、同じ検査にかける。
+  #
+  # 鍵は保存しない。GitHubの短命のトークンでサインインし、配信用トークンは
+  # その場で読む。IDなどの値は、公開のログに出ないように secrets に置いている。
+  # ---------------------------------------------------------------------------
+  deploy-azure:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_SITE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: azure-site-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Pass VITE_API_BASE to the build, exactly as the deploy job does
+        if: vars.VITE_API_BASE != ''
+        run: echo "VITE_API_BASE=${{ vars.VITE_API_BASE }}" >> "$GITHUB_ENV"
+
+      - name: Build the static site
+        run: bash scripts/build-site.sh
+
+      - name: Check the site build before shipping it
+        run: uv run python scripts/check-site-build.py
+
+      # サインインするワークフローなので、動くタグではなくコミットで固定する
+      - name: Sign in to Azure with the workflow's own identity
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_SITE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the deployment token
+        id: token
+        env:
+          SITE_NAME: ${{ secrets.AZURE_SITE_NAME }}
+          RESOURCE_GROUP: ${{ secrets.AZURE_SITE_RESOURCE_GROUP }}
+        run: |
+          TOKEN=$(az staticwebapp secrets list --name "$SITE_NAME" --resource-group "$RESOURCE_GROUP" --query properties.apiKey -o tsv)
+          [ -n "$TOKEN" ] || { echo "::error::配信用トークンを読めない"; exit 1; }
+          echo "::add-mask::$TOKEN"
+          echo "value=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.token.outputs.value }}
+          action: upload
+          app_location: site
+          skip_app_build: true
+          skip_api_build: true
+
+      - name: Verify the Azure site after deploying
+        env:
+          SITE_URL: ${{ secrets.AZURE_SITE_URL }}
+        run: uv run python scripts/verify-site.py "$SITE_URL" --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30

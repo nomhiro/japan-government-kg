@@ -319,6 +319,31 @@ def write_swa_config(made: set[str], out_dir: Path) -> Path:
     return path
 
 
+def swa_config_problems(out_dir: Path) -> list[str]:
+    """`staticwebapp.config.json`が、`out_dir`に実際にあるファイルと食い違う点。
+
+    読み替え先が無いと、その語彙は404になる。書き漏らすと、拡張子の無いパスが
+    `application/octet-stream`で返る。どちらも配ってから気づくので、配る前に見る。
+    """
+    path = out_dir / "staticwebapp.config.json"
+    if not path.is_file():
+        return ["staticwebapp.config.json が無い"]
+    routes = json.loads(path.read_text(encoding="utf-8"))["routes"]
+    declared = {r["route"]: r.get("rewrite") for r in routes if r["route"].startswith("/def/")}
+    built = built_def_paths(out_dir)
+    problems = [f"設定に無いパス: {p}" for p in sorted(built - declared.keys())]
+    problems += [f"実在しないパス: {p}" for p in sorted(declared.keys() - built)]
+    for route, target in sorted((r, t) for r, t in declared.items() if r in built):
+        if target is None:
+            if not route.endswith(".ttl"):
+                problems.append(f"読み替え先が無い: {route}")
+        elif not (out_dir / target.lstrip("/")).is_file():
+            problems.append(f"読み替え先のファイルが無い: {route} -> {target}")
+        elif (out_dir / target.lstrip("/")).read_bytes() != (out_dir / route.lstrip("/")).read_bytes():
+            problems.append(f"読み替え先の中身が違う: {route} -> {target}")
+    return problems
+
+
 def missing_paths(generated_dir: Path, out_dir: Path) -> set[str]:
     """生成物が要求しているのに配信物に無いパスを返す。空集合なら整合している。"""
     required = required_paths(generated_dir)
