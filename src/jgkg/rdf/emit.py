@@ -72,6 +72,7 @@ def _ns() -> dict[str, Namespace]:
         "org": Namespace(f"{base}/def/org#"),
         "law": Namespace(f"{base}/def/law#"),
         "budget": Namespace(f"{base}/def/budget#"),
+        "review": Namespace(f"{base}/def/review#"),
     }
 
 
@@ -547,3 +548,71 @@ def emit_budget(
 def write_nquads(ds: Dataset, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     ds.serialize(destination=str(path), format="nquads", encoding="utf-8")
+
+
+def emit_review_detail(data: Graph, raw: dict, snapshot: dict) -> None:
+    """原本のJSON Pointerを持つ詳細・活動・担当記述をemitする。"""
+    import json
+
+    from rdflib import XSD
+
+    from jgkg.transform.rs_api import project_number
+    from jgkg.uris import review_item_uri, review_uri
+
+    ns = _ns()
+    pid = project_number(raw["project_number"])
+    detail = URIRef(review_uri(str(raw["fiscal_year"]), pid, raw["id"]))
+    data.add((detail, RDF.type, ns["review"]["ReviewDetail"]))
+    data.add((detail, ns["review"]["reviewProject"], URIRef(budget_uri(str(raw["fiscal_year"]), pid))))
+    data.add((detail, ns["review"]["apiUuid"], Literal(raw["id"])))
+    data.add((detail, ns["review"]["sourceUrl"], Literal(snapshot["url"])))
+    data.add((detail, ns["review"]["retrievedAt"], Literal(snapshot["fetched_at"], datatype=XSD.dateTime)))
+    data.add((detail, ns["core"]["sourceSha256"], Literal(snapshot["sha256"])))
+    data.add((detail, ns["review"]["sourcePointer"], Literal("")))
+    data.add((detail, ns["review"]["detailJson"], Literal(json.dumps(raw, ensure_ascii=False, sort_keys=True))))
+    for key, predicate in (("purpose", ns["review"]["purpose"]),
+                           ("task", ns["review"]["task"]),
+                           ("overview", ns["review"]["overview"])):
+        if raw.get(key):
+            data.add((detail, predicate, Literal(raw[key], lang="ja")))
+    for i, activity in enumerate(raw.get("activities", [])):
+        node = URIRef(review_item_uri(str(detail), "activity", activity["id"]))
+        if activity.get("project_id") != raw["id"]:
+            raise ValueError("活動の事業ID不一致")
+        data.add((detail, ns["review"]["activity"], node))
+        data.add((node, RDF.type, ns["review"]["ReviewActivity"]))
+        data.add((node, ns["review"]["reviewDetail"], detail))
+        data.add((node, ns["review"]["apiUuid"], Literal(activity["id"])))
+        data.add((node, ns["review"]["sourcePointer"], Literal(f"/activities/{i}")))
+        data.add((node, ns["review"]["activityContent"], Literal(activity["activity_content"], lang="ja")))
+    for role in ("people_in_charge", "business_managers",
+                 "additional_jurisdictional_people_in_charge",
+                 "additional_jurisdictional_business_managers"):
+        for i, person in enumerate(raw.get(role, [])):
+            node = URIRef(review_item_uri(str(detail), role, person["id"]))
+            data.add((detail, ns["review"]["responsibility"], node))
+            data.add((node, RDF.type, ns["review"]["ReviewResponsibility"]))
+            data.add((node, ns["review"]["reviewDetail"], detail))
+            data.add((node, ns["review"]["apiUuid"], Literal(person["id"])))
+            data.add((node, ns["review"]["sourcePointer"], Literal(f"/{role}/{i}")))
+            data.add((node, ns["review"]["personName"], Literal(person["name"], lang="ja")))
+            data.add((node, ns["review"]["responsibilityRole"], Literal(role)))
+            data.add((node, ns["review"]["detailJson"], Literal(json.dumps(person, ensure_ascii=False, sort_keys=True))))
+
+
+def emit_review_supplement(data: Graph, year: str, pid: str, uid: str,
+                           resource: str, raw, snapshot: dict) -> None:
+    import json
+
+    from jgkg.uris import review_supplement_uri
+    ns = _ns()
+    node = URIRef(review_supplement_uri(year, pid, resource))
+    data.add((node, RDF.type, ns["review"]["ReviewSupplement"]))
+    data.add((node, ns["review"]["reviewProject"], URIRef(budget_uri(year, pid))))
+    data.add((node, ns["review"]["apiUuid"], Literal(uid)))
+    data.add((node, ns["review"]["sourceUrl"], Literal(snapshot["url"])))
+    data.add((node, ns["review"]["retrievedAt"], Literal(snapshot["fetched_at"], datatype=XSD.dateTime)))
+    data.add((node, ns["core"]["sourceSha256"], Literal(snapshot["sha256"])))
+    data.add((node, ns["review"]["sourcePointer"], Literal("")))
+    data.add((node, ns["review"]["resourceName"], Literal(resource)))
+    data.add((node, ns["review"]["detailJson"], Literal(json.dumps(raw, ensure_ascii=False, sort_keys=True))))

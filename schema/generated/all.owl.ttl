@@ -234,11 +234,6 @@
     skos:definition "リポジトリに参照表として記録した日。取得日(prov:generatedAtTime)とは 別の概念(レビューMod①)。「取得」の無いソース(手作りの参照表)はこちらを持つ"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/core> .
 
-<https://jgkg.norr-tech.com/def/core#sourceSha256> a owl:DatatypeProperty ;
-    rdfs:label "sourceSha256" ;
-    skos:definition "取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る"@ja ;
-    skos:inScheme <https://jgkg.norr-tech.com/def/core> .
-
 <https://jgkg.norr-tech.com/def/core#valid_from> a owl:DatatypeProperty ;
     rdfs:label "valid_from" ;
     rdfs:range xsd:date ;
@@ -331,6 +326,85 @@
         <https://jgkg.norr-tech.com/def/org#GovernmentOrgan> ;
     skos:definition "府省及び外局等、行政事業レビューシステム(RS)実データの所管府省庁欄・ 府省庁欄に現れるか、又は法令(府省令・規則)の発令機関としてe-Gov法令API 実データに現れる、現存する国の行政機関(名称が主キーで、府省コードは 分かる場合のみ持つ。廃止済みの名称は`old-ministries.csv`により OLD_MINISTRYの未解決参照になり、このクラスのインスタンスにはならない)"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/org> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewSupplement> a owl:Class ;
+    rdfs:label "ReviewSupplement" ;
+    dcterms:title "行政事業レビューの追加情報"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#resourceName> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/budget#BudgetProject> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#resourceName> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#resourceName> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:dateTime ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        <https://jgkg.norr-tech.com/def/core#Work> ;
+    skos:definition "事業別の追加API原本。抽出した関係の根拠位置は成果物のtrace.jsonlでも記録する。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
 
 <https://jgkg.norr-tech.com/def/budget#RecipientMatchCategoryEnum/bundled> a owl:Class ;
     rdfs:label "bundled" ;
@@ -554,6 +628,122 @@
     skos:definition "この廃止された行政機関の事務を承継した現存の行政機関。**多値** (1つ以上)——1つの旧機関の異なる部分が異なる承継先を持つ実例がある (412CO0000000315「従前の府省等の相当の新府省等を定める政令」の対応表。 例: 総理府国土庁のうち防災局は内閣府へ、それ以外は国土交通省へ)。 C-1(ministry_succession)が抽出した対応表からの解決を想定するが、 このスロット自体は出典を限定しない"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/org> .
 
+<https://jgkg.norr-tech.com/def/review#ReviewActivity> a owl:Class ;
+    rdfs:label "ReviewActivity" ;
+    dcterms:title "レビューシートに記載された活動"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#activityContent> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#activityContent> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#activityContent> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/review#ReviewDetail> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        <https://jgkg.norr-tech.com/def/core#Event> ;
+    skos:definition "シートの年度に記載された活動。開催日や参加を推測せず、具体的な発生日は未設定とする。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewResponsibility> a owl:Class ;
+    rdfs:label "ReviewResponsibility" ;
+    dcterms:title "レビューシートの担当記述"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/review#ReviewDetail> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#personName> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#personName> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#personName> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#responsibilityRole> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#responsibilityRole> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#responsibilityRole> ],
+        <https://jgkg.norr-tech.com/def/core#Work> ;
+    skos:definition "シート別の担当者記述。氏名だけによる人物の名寄せを行わない。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#activity> a owl:ObjectProperty ;
+    rdfs:label "activity" ;
+    dcterms:title "記載された活動"@ja ;
+    rdfs:range <https://jgkg.norr-tech.com/def/review#ReviewActivity> ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#responsibility> a owl:ObjectProperty ;
+    rdfs:label "responsibility" ;
+    dcterms:title "記載された担当"@ja ;
+    rdfs:range <https://jgkg.norr-tech.com/def/review#ReviewResponsibility> ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
 skos:prefLabel a owl:DatatypeProperty ;
     rdfs:label "label" ;
     rdfs:range rdf:langString ;
@@ -710,32 +900,6 @@ skos:prefLabel a owl:DatatypeProperty ;
 この列が無いと、2021年度の「当初予算107.1兆円に対し執行額128.1兆円」 という一見異常な並びを説明できない —— 実際の分母は歳出予算現額 150.2兆円で、執行率は85.3%である。**裁定B96が「予算額と支出額を 並べるな」と言ったのは正しかったが、正しい分母がこの列にあった。**"""@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/budget> .
 
-<https://jgkg.norr-tech.com/def/core#Event> a owl:Class ;
-    rdfs:label "Event" ;
-    dcterms:title "いつ(出来事)"@ja ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:allValuesFrom xsd:date ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom <https://jgkg.norr-tech.com/def/core#Agent> ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
-        <https://jgkg.norr-tech.com/def/core#Entity> ;
-    skos:closeMatch prov:Activity ;
-    skos:definition "「いつ」の軸。時点を持つ出来事。関係を実体化するための中心クラス。 「AがBに影響した」を直接のエッジにせず、原則としてこのクラスを介す"@ja ;
-    skos:inScheme <https://jgkg.norr-tech.com/def/core> .
-
 <https://jgkg.norr-tech.com/def/core#amount_jpy> a owl:DatatypeProperty ;
     rdfs:label "amount_jpy" ;
     dcterms:title "金額(円)"@ja ;
@@ -882,6 +1046,156 @@ skos:prefLabel a owl:DatatypeProperty ;
     skos:definition "所在地の都道府県名"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/org> .
 
+<https://jgkg.norr-tech.com/def/review#ReviewDetail> a owl:Class ;
+    rdfs:label "ReviewDetail" ;
+    dcterms:title "行政事業レビューの詳細"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#responsibility> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#activity> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/review#ReviewActivity> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#activity> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#task> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#detailJson> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#task> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/budget#BudgetProject> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/review#ReviewResponsibility> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#responsibility> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#task> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#overview> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#purpose> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#overview> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#overview> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#purpose> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#purpose> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:dateTime ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        <https://jgkg.norr-tech.com/def/core#Work> ;
+    skos:definition "年度別事業の公開API詳細原本。担当者UUIDは人の永続的同一性とはみなさない。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#activityContent> a owl:DatatypeProperty ;
+    rdfs:label "activityContent" ;
+    dcterms:title "活動内容"@ja ;
+    rdfs:range rdf:langString ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#overview> a owl:DatatypeProperty ;
+    rdfs:label "overview" ;
+    dcterms:title "事業の概要"@ja ;
+    rdfs:range rdf:langString ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#personName> a owl:DatatypeProperty ;
+    rdfs:label "personName" ;
+    dcterms:title "担当者氏名"@ja ;
+    rdfs:range rdf:langString ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#purpose> a owl:DatatypeProperty ;
+    rdfs:label "purpose" ;
+    dcterms:title "事業の目的"@ja ;
+    rdfs:range rdf:langString ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#resourceName> a owl:DatatypeProperty ;
+    rdfs:label "resourceName" ;
+    dcterms:title "追加APIの収集単位"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#responsibilityRole> a owl:DatatypeProperty ;
+    rdfs:label "responsibilityRole" ;
+    dcterms:title "原資料の担当区分"@ja ;
+    skos:definition "APIのpeople_in_charge・business_managers等のフィールド名。役職名を合成しない。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#task> a owl:DatatypeProperty ;
+    rdfs:label "task" ;
+    dcterms:title "解決すべき課題"@ja ;
+    rdfs:range rdf:langString ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
 <https://jgkg.norr-tech.com/def/budget#ExpenditureBlock> a owl:Class ;
     rdfs:label "ExpenditureBlock" ;
     dcterms:title "支出先ブロック"@ja ;
@@ -959,12 +1273,30 @@ skos:prefLabel a owl:DatatypeProperty ;
 **不変条件(実測2026-09-11、19,125ブロック全件で完全一致・差0円)**: ブロックの`amount_jpy`は、そのブロックに属するExpenditureの `amount_jpy`の総和に等しい。一次データの列17(ブロックの合計支出額)と 列23(支出先の合計支出額)の関係そのものであり、**取り込みが ブロックへの割り当てを誤っていれば崩れる**ので、ビルド時の検査に使える。 ブロック名(「市町村」「児童手当受給者」等)はEntityから継承する `core:label`(skos:prefLabel)に持たせる。実測: 5-1と5-2の両方に現れる 18,988ブロックすべてで、2つのファイルのブロック名が**一致する** (食い違い0件)。"""@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/budget> .
 
-<https://jgkg.norr-tech.com/def/core#Work> a owl:Class ;
-    rdfs:label "Work" ;
-    dcterms:title "何を(法令・事業など)"@ja ;
-    rdfs:subClassOf <https://jgkg.norr-tech.com/def/core#Entity> ;
-    skos:closeMatch <http://schema.org/CreativeWork> ;
-    skos:definition "「何を」の軸。法令・政策・事業・文書・司法判断の上位"@ja ;
+<https://jgkg.norr-tech.com/def/core#Event> a owl:Class ;
+    rdfs:label "Event" ;
+    dcterms:title "いつ(出来事)"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom xsd:date ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#occurred_on> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/core#Agent> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/core#involves_agent> ],
+        <https://jgkg.norr-tech.com/def/core#Entity> ;
+    skos:closeMatch prov:Activity ;
+    skos:definition "「いつ」の軸。時点を持つ出来事。関係を実体化するための中心クラス。 「AがBに影響した」を直接のエッジにせず、原則としてこのクラスを介す"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/core> .
 
 <https://jgkg.norr-tech.com/def/org#GovernmentOrgan> a owl:Class ;
@@ -973,64 +1305,6 @@ skos:prefLabel a owl:DatatypeProperty ;
     rdfs:subClassOf <https://jgkg.norr-tech.com/def/org#Organization> ;
     skos:definition "法人種別が国の機関である組織"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/org> .
-
-<https://jgkg.norr-tech.com/def/budget#BudgetProject> a owl:Class ;
-    rdfs:label "BudgetProject" ;
-    dcterms:title "予算事業"@ja ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom rdf:langString ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#basisLaw> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 0 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:integer ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom <https://jgkg.norr-tech.com/def/law#Law> ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#basisLaw> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:string ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
-        [ a owl:Restriction ;
-            owl:maxCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom xsd:integer ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
-        [ a owl:Restriction ;
-            owl:allValuesFrom <https://jgkg.norr-tech.com/def/org#Organization> ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
-        [ a owl:Restriction ;
-            owl:minCardinality 1 ;
-            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
-        <https://jgkg.norr-tech.com/def/core#Work> ;
-    skos:definition "行政事業レビュー(RS)の予算事業。projectIdとfiscalYearの組で同一性を持つ (URIも両方を材料にする。上記projectIdのdocstring参照)"@ja ;
-    skos:inScheme <https://jgkg.norr-tech.com/def/budget> .
 
 <https://jgkg.norr-tech.com/def/org#Organization> a owl:Class ;
     rdfs:label "Organization" ;
@@ -1121,11 +1395,41 @@ skos:prefLabel a owl:DatatypeProperty ;
         <https://jgkg.norr-tech.com/def/core#UnresolvedReasonEnum/OBSOLETE_ORGANIZATION>,
         <https://jgkg.norr-tech.com/def/core#UnresolvedReasonEnum/OLD_MINISTRY> .
 
+<https://jgkg.norr-tech.com/def/core#sourceSha256> a owl:DatatypeProperty ;
+    rdfs:label "sourceSha256" ;
+    dcterms:title "原本のSHA-256"@ja ;
+    skos:definition "取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/core> .
+
 <https://jgkg.norr-tech.com/def/law#lawId> a owl:DatatypeProperty ;
     rdfs:label "lawId" ;
     dcterms:title "法令ID"@ja ;
     skos:definition "e-Gov法令APIが付与する法令ID。法令の正準識別子。法令番号(lawNum)や 題名(lawTitle)は改正で変わり得るため、同一性の根拠にはしない"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/law> .
+
+<https://jgkg.norr-tech.com/def/review#retrievedAt> a owl:DatatypeProperty ;
+    rdfs:label "retrievedAt" ;
+    dcterms:title "原本の取得日時"@ja ;
+    rdfs:range xsd:dateTime ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#reviewDetail> a owl:ObjectProperty ;
+    rdfs:label "reviewDetail" ;
+    dcterms:title "記載元のレビュー詳細"@ja ;
+    rdfs:range <https://jgkg.norr-tech.com/def/review#ReviewDetail> ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#reviewProject> a owl:ObjectProperty ;
+    rdfs:label "reviewProject" ;
+    dcterms:title "対象事業"@ja ;
+    rdfs:range <https://jgkg.norr-tech.com/def/budget#BudgetProject> ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#sourceUrl> a owl:DatatypeProperty ;
+    rdfs:label "sourceUrl" ;
+    dcterms:title "原本の取得URL"@ja ;
+    rdfs:range xsd:string ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
 
 <https://jgkg.norr-tech.com/def/core#Agent> a owl:Class ;
     rdfs:label "Agent" ;
@@ -1134,6 +1438,72 @@ skos:prefLabel a owl:DatatypeProperty ;
     skos:definition "「誰が」の軸。行為の主体。組織と人の上位"@ja ;
     skos:exactMatch prov:Agent ;
     skos:inScheme <https://jgkg.norr-tech.com/def/core> .
+
+<https://jgkg.norr-tech.com/def/core#Work> a owl:Class ;
+    rdfs:label "Work" ;
+    dcterms:title "何を(法令・事業など)"@ja ;
+    rdfs:subClassOf <https://jgkg.norr-tech.com/def/core#Entity> ;
+    skos:closeMatch <http://schema.org/CreativeWork> ;
+    skos:definition "「何を」の軸。法令・政策・事業・文書・司法判断の上位"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/core> .
+
+<https://jgkg.norr-tech.com/def/budget#BudgetProject> a owl:Class ;
+    rdfs:label "BudgetProject" ;
+    dcterms:title "予算事業"@ja ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom rdf:langString ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectName> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#basisLaw> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:integer ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#budgetAmount> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/law#Law> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#basisLaw> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:integer ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#fiscalYear> ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom <https://jgkg.norr-tech.com/def/org#Organization> ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#ministry> ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty <https://jgkg.norr-tech.com/def/budget#projectId> ],
+        <https://jgkg.norr-tech.com/def/core#Work> ;
+    skos:definition "行政事業レビュー(RS)の予算事業。projectIdとfiscalYearの組で同一性を持つ (URIも両方を材料にする。上記projectIdのdocstring参照)"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/budget> .
 
 <https://jgkg.norr-tech.com/def/core#Entity> a owl:Class ;
     rdfs:label "Entity" ;
@@ -1159,12 +1529,29 @@ skos:prefLabel a owl:DatatypeProperty ;
     skos:definition "本KGが扱うすべての事物の基底"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/core> .
 
+<https://jgkg.norr-tech.com/def/review#detailJson> a owl:DatatypeProperty ;
+    rdfs:label "detailJson" ;
+    dcterms:title "原本の構造化記述"@ja ;
+    skos:definition "原本JSONの値を保持する。名称や関係を推測して補完しない。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
 <https://jgkg.norr-tech.com/def/budget#project> a owl:ObjectProperty ;
     rdfs:label "project" ;
     dcterms:title "予算事業"@ja ;
     rdfs:range <https://jgkg.norr-tech.com/def/budget#BudgetProject> ;
     skos:definition "この支出が属する予算事業"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/budget> .
+
+<https://jgkg.norr-tech.com/def/review#apiUuid> a owl:DatatypeProperty ;
+    rdfs:label "apiUuid" ;
+    dcterms:title "原資料のUUID"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
+
+<https://jgkg.norr-tech.com/def/review#sourcePointer> a owl:DatatypeProperty ;
+    rdfs:label "sourcePointer" ;
+    dcterms:title "原本内のJSON Pointer"@ja ;
+    skos:definition "RFC 6901のJSON Pointer。空文字は原本全体を指す。"@ja ;
+    skos:inScheme <https://jgkg.norr-tech.com/def/review> .
 
 <https://jgkg.norr-tech.com/def/budget#fiscalYear> a owl:DatatypeProperty ;
     rdfs:label "fiscalYear" ;

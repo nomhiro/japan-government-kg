@@ -38,5 +38,21 @@
   {
     "expected_class": "https://jgkg.norr-tech.com/def/org#GovernmentOrgan",
     "path": "https://jgkg.norr-tech.com/def/org#succeededBy"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/review#ReviewActivity",
+    "path": "https://jgkg.norr-tech.com/def/review#activity"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/review#ReviewResponsibility",
+    "path": "https://jgkg.norr-tech.com/def/review#responsibility"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/review#ReviewDetail",
+    "path": "https://jgkg.norr-tech.com/def/review#reviewDetail"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/budget#BudgetProject",
+    "path": "https://jgkg.norr-tech.com/def/review#reviewProject"
   }
 ]

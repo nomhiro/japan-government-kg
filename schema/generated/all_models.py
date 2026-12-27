@@ -74,7 +74,7 @@ linkml_meta = LinkMLMeta({'default_prefix': 'jgkgall',
                     '新しいドメインモジュールを追加したら、必ずここの imports にも追加する。 '
                     'このオントロジーは日本国政府が公開するデータを第三者が構造化したものであり、日本国政府による公式なデータセットではない。',
      'id': 'https://jgkg.norr-tech.com/def/all',
-     'imports': ['linkml:types', 'core', 'org', 'law', 'budget'],
+     'imports': ['linkml:types', 'core', 'org', 'law', 'budget', 'review'],
      'license': 'https://creativecommons.org/licenses/by/4.0/',
      'name': 'jgkg-all',
      'prefixes': {'jgkgall': {'prefix_prefix': 'jgkgall',
@@ -563,6 +563,105 @@ class AnnualBudget(MonetaryItem):
     label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
 
 
+class ReviewDetail(Work):
+    """
+    年度別事業の公開API詳細原本。担当者UUIDは人の永続的同一性とはみなさない。
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/review', 'title': '行政事業レビューの詳細'})
+
+    reviewProject: str = Field(default=..., title="対象事業", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    apiUuid: str = Field(default=..., title="原資料のUUID", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    sourceUrl: str = Field(default=..., title="原本の取得URL", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    retrievedAt: datetime  = Field(default=..., title="原本の取得日時", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    sourceSha256: Optional[str] = Field(default=None, title="原本のSHA-256", description="""取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    sourcePointer: str = Field(default=..., title="原本内のJSON Pointer", description="""RFC 6901のJSON Pointer。空文字は原本全体を指す。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    detailJson: str = Field(default=..., title="原本の構造化記述", description="""原本JSONの値を保持する。名称や関係を推測して補完しない。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewResponsibility', 'ReviewSupplement']} })
+    purpose: Optional[str] = Field(default=None, title="事業の目的", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail']} })
+    task: Optional[str] = Field(default=None, title="解決すべき課題", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail']} })
+    overview: Optional[str] = Field(default=None, title="事業の概要", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail']} })
+    activity: Optional[list[str]] = Field(default=None, title="記載された活動", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail']} })
+    responsibility: Optional[list[str]] = Field(default=None, title="記載された担当", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class ReviewActivity(Event):
+    """
+    シートの年度に記載された活動。開催日や参加を推測せず、具体的な発生日は未設定とする。
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/review',
+         'title': 'レビューシートに記載された活動'})
+
+    reviewDetail: str = Field(default=..., title="記載元のレビュー詳細", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewActivity', 'ReviewResponsibility']} })
+    apiUuid: str = Field(default=..., title="原資料のUUID", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    sourcePointer: str = Field(default=..., title="原本内のJSON Pointer", description="""RFC 6901のJSON Pointer。空文字は原本全体を指す。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    activityContent: str = Field(default=..., title="活動内容", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewActivity']} })
+    occurred_on: Optional[date] = Field(default=None, description="""この出来事が起きた日""", json_schema_extra = { "linkml_meta": {'domain_of': ['Event']} })
+    involves_agent: Optional[str] = Field(default=None, title="関与した主体", description="""この出来事に関与した主体""", json_schema_extra = { "linkml_meta": {'domain_of': ['Event']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class ReviewResponsibility(Work):
+    """
+    シート別の担当者記述。氏名だけによる人物の名寄せを行わない。
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/review',
+         'title': 'レビューシートの担当記述'})
+
+    reviewDetail: str = Field(default=..., title="記載元のレビュー詳細", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewActivity', 'ReviewResponsibility']} })
+    apiUuid: str = Field(default=..., title="原資料のUUID", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    sourcePointer: str = Field(default=..., title="原本内のJSON Pointer", description="""RFC 6901のJSON Pointer。空文字は原本全体を指す。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    personName: str = Field(default=..., title="担当者氏名", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewResponsibility']} })
+    responsibilityRole: str = Field(default=..., title="原資料の担当区分", description="""APIのpeople_in_charge・business_managers等のフィールド名。役職名を合成しない。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewResponsibility']} })
+    detailJson: str = Field(default=..., title="原本の構造化記述", description="""原本JSONの値を保持する。名称や関係を推測して補完しない。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewResponsibility', 'ReviewSupplement']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class ReviewSupplement(Work):
+    """
+    事業別の追加API原本。抽出した関係の根拠位置は成果物のtrace.jsonlでも記録する。
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/review',
+         'title': '行政事業レビューの追加情報'})
+
+    reviewProject: str = Field(default=..., title="対象事業", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    apiUuid: str = Field(default=..., title="原資料のUUID", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    sourceUrl: str = Field(default=..., title="原本の取得URL", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    retrievedAt: datetime  = Field(default=..., title="原本の取得日時", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    sourceSha256: Optional[str] = Field(default=None, title="原本のSHA-256", description="""取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewSupplement']} })
+    sourcePointer: str = Field(default=..., title="原本内のJSON Pointer", description="""RFC 6901のJSON Pointer。空文字は原本全体を指す。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail',
+                       'ReviewActivity',
+                       'ReviewResponsibility',
+                       'ReviewSupplement']} })
+    detailJson: str = Field(default=..., title="原本の構造化記述", description="""原本JSONの値を保持する。名称や関係を推測して補完しない。""", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewDetail', 'ReviewResponsibility', 'ReviewSupplement']} })
+    resourceName: str = Field(default=..., title="追加APIの収集単位", json_schema_extra = { "linkml_meta": {'domain_of': ['ReviewSupplement']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
 # Model rebuild
 # see https://pydantic-docs.helpmanual.io/usage/models/#rebuilding-a-model
 Entity.model_rebuild()
@@ -584,3 +683,7 @@ Expenditure.model_rebuild()
 ExpenditureBlock.model_rebuild()
 IndirectCost.model_rebuild()
 AnnualBudget.model_rebuild()
+ReviewDetail.model_rebuild()
+ReviewActivity.model_rebuild()
+ReviewResponsibility.model_rebuild()
+ReviewSupplement.model_rebuild()

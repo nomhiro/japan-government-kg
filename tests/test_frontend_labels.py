@@ -265,7 +265,7 @@ def test_type_axes_walks_multiple_hops_to_reach_the_entity_anchor(tmp_path):
     assert "Entity" not in labels["typeAxes"]
 
 
-def test_type_axes_from_real_data_has_exactly_the_eighteen_expected_entries():
+def test_type_axes_from_real_data_has_exactly_the_expected_entries():
     """実際の生成物(`schema/generated/all.owl.ttl`)に対する`typeAxes`が、
 
     件数まで含めて一致すること(裁定B82(4b)の`enumValues`テストと同じ方針
@@ -305,10 +305,14 @@ def test_type_axes_from_real_data_has_exactly_the_eighteen_expected_entries():
         "MonetaryItem": "MonetaryItem",
         "Organization": "Agent",
         "Place": "Place",
+        "ReviewDetail": "Work",
+        "ReviewActivity": "Event",
+        "ReviewResponsibility": "Work",
+        "ReviewSupplement": "Work",
         "UnresolvedReference": "UnresolvedReference",
         "Work": "Work",
     }
-    assert len(labels["typeAxes"]) == 18
+    assert len(labels["typeAxes"]) == 22
     # 列挙型(軸を持たない。ノードの型にはならない)が紛れ込んでいないこと
     assert "RecipientMatchCategoryEnum" not in labels["typeAxes"]
     assert "UnresolvedReasonEnum" not in labels["typeAxes"]

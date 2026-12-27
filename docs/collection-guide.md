@@ -53,6 +53,24 @@ KG変換の完了を意味しない。更新確認は新しいrun_idで実行す
 台帳変更後は契約ハッシュが変わるため新しいrun_idを使う。
 強制終了で.lockが残った場合は記録されたPIDの稼働を確認してから回復する。
 
+別worktreeの原本を再利用する場合は、元を変更せず次のように指定する。
+出典・年度・一覧更新日時・SHA-256を検査し、元の取得日時を保持する。
+
+```powershell
+uv run python -m jgkg.connectors.rs_api --year 2026 --run-id rs-2026-full --reuse-run <別worktreeのパス>/data/collection-runs/rs-project-details/rs-2026-smoke
+uv run python -m jgkg.connectors.rs_resources --year 2026 --run-id rs-2026-payments-full --resources payment-groups payment-edges
+uv run python -m jgkg.rs_api_build --details-run data/collection-runs/rs-project-details/rs-2026-full --resources-run data/collection-runs/rs-project-details/rs-2026-payments-full --output data/artifact/rs-2026-integrated
+```
+
+追加APIは全年度事業の応答が揃ったときだけcompleteになる。支出先ブロックには
+支出先と契約明細が含まれる。`--limit` または `--project-ids` による標本でも分母は
+年度全件数であり、標本対象を全件取得済みとは扱わない。
+年度別予算・執行、活動フロー、契約先、関連資料も`--resources`で選択できる。
+KG生成の`--extra-run`は標本追加APIの統合用で、manifestのresource_coverageに
+取得範囲を残す。`--allow-partial`は標本検証専用で、成果物completeはfalseになる。
+原本のSHA-256、一覧の内容一致、SHACL、参照整合を検査してからKGを出力する。
+詳しい写像と限界は[RS詳細API統合仕様](superpowers/specs/2026-10-04-rs-api-integration.md)。
+
 課題管理は[親Issue #3](https://github.com/nomhiro/japan-government-kg/issues/3)から
 14の分野別Issueへ辿れる。RS詳細は[Issue #4](https://github.com/nomhiro/japan-government-kg/issues/4)。
 

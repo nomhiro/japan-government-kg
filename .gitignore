@@ -12,6 +12,9 @@ data/snapshots/
 data/generated/
 data/collection-runs/
 data/issue-drafts/
+# 収集調査の原本・ローカル実行記録も保存するがコミットしない。
+/data/*
+!/data/reference/
 *.zip
 
 # D-6b-1: docker/serve.Dockerfile の INDEX_SOURCE=local が読む一時的な

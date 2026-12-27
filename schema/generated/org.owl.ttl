@@ -15,6 +15,7 @@
 
 <https://jgkg.norr-tech.com/def/core#sourceSha256> a owl:DatatypeProperty ;
     rdfs:label "sourceSha256" ;
+    dcterms:title "原本のSHA-256"@ja ;
     skos:definition "取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る"@ja ;
     skos:inScheme <https://jgkg.norr-tech.com/def/core> .
 

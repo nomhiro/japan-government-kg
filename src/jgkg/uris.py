@@ -224,3 +224,25 @@ def graph_uri(source_id: str, fetched_on: datetime.date) -> str:
 
 def term_uri(module: str, term: str) -> str:
     return f"{_base()}/def/{quote(module, safe='')}#{term}"
+
+
+def review_uri(fiscal_year: str, project_id: str, api_uuid: str) -> str:
+    """同じ公開事業URIに、API原本の識別子を結び付ける。"""
+    from uuid import UUID
+    return f"{budget_uri(fiscal_year, project_id)}/review/{UUID(api_uuid)}"
+
+
+def review_item_uri(detail_uri: str, kind: str, api_uuid: str) -> str:
+    """活動・担当記述はシートの文脈ごとに区別する。"""
+    from uuid import UUID
+    if kind not in {"activity", "people_in_charge", "business_managers",
+                    "additional_jurisdictional_people_in_charge",
+                    "additional_jurisdictional_business_managers"}:
+        raise ValueError("未知のレビュー項目")
+    return f"{detail_uri}/{kind}/{UUID(api_uuid)}"
+
+
+def review_supplement_uri(fiscal_year: str, project_id: str, resource: str) -> str:
+    if not resource:
+        raise ValueError("追加API名が空")
+    return f"{budget_uri(fiscal_year, project_id)}/review-resource/{quote(resource, safe='')}"

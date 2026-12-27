@@ -429,7 +429,7 @@
 <https://jgkg.norr-tech.com/def/core#Entity> a sh:NodeShape ;
     rdfs:comment "本KGが扱うすべての事物の基底" ;
     sh:closed false ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> <https://jgkg.norr-tech.com/def/core#amount_jpy> <https://jgkg.norr-tech.com/def/core#involves_agent> <https://jgkg.norr-tech.com/def/core#occurred_on> <https://jgkg.norr-tech.com/def/core#unresolvedFor> <https://jgkg.norr-tech.com/def/core#unresolved_key> <https://jgkg.norr-tech.com/def/core#unresolved_reason> <https://jgkg.norr-tech.com/def/core#unresolved_text> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> <https://jgkg.norr-tech.com/def/law#revisionStatus> <https://jgkg.norr-tech.com/def/org#abolitionDate> <https://jgkg.norr-tech.com/def/org#cityName> <https://jgkg.norr-tech.com/def/org#houjinBangou> <https://jgkg.norr-tech.com/def/org#ministryCode> <https://jgkg.norr-tech.com/def/org#organizationKindCode> <https://jgkg.norr-tech.com/def/org#prefectureName> <https://jgkg.norr-tech.com/def/org#succeededBy> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> <https://jgkg.norr-tech.com/def/core#amount_jpy> <https://jgkg.norr-tech.com/def/core#involves_agent> <https://jgkg.norr-tech.com/def/core#occurred_on> <https://jgkg.norr-tech.com/def/core#sourceSha256> <https://jgkg.norr-tech.com/def/core#unresolvedFor> <https://jgkg.norr-tech.com/def/core#unresolved_key> <https://jgkg.norr-tech.com/def/core#unresolved_reason> <https://jgkg.norr-tech.com/def/core#unresolved_text> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> <https://jgkg.norr-tech.com/def/law#revisionStatus> <https://jgkg.norr-tech.com/def/org#abolitionDate> <https://jgkg.norr-tech.com/def/org#cityName> <https://jgkg.norr-tech.com/def/org#houjinBangou> <https://jgkg.norr-tech.com/def/org#ministryCode> <https://jgkg.norr-tech.com/def/org#organizationKindCode> <https://jgkg.norr-tech.com/def/org#prefectureName> <https://jgkg.norr-tech.com/def/org#succeededBy> <https://jgkg.norr-tech.com/def/review#activity> <https://jgkg.norr-tech.com/def/review#activityContent> <https://jgkg.norr-tech.com/def/review#apiUuid> <https://jgkg.norr-tech.com/def/review#detailJson> <https://jgkg.norr-tech.com/def/review#overview> <https://jgkg.norr-tech.com/def/review#personName> <https://jgkg.norr-tech.com/def/review#purpose> <https://jgkg.norr-tech.com/def/review#resourceName> <https://jgkg.norr-tech.com/def/review#responsibility> <https://jgkg.norr-tech.com/def/review#responsibilityRole> <https://jgkg.norr-tech.com/def/review#retrievedAt> <https://jgkg.norr-tech.com/def/review#reviewDetail> <https://jgkg.norr-tech.com/def/review#reviewProject> <https://jgkg.norr-tech.com/def/review#sourcePointer> <https://jgkg.norr-tech.com/def/review#sourceUrl> <https://jgkg.norr-tech.com/def/review#task> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -447,7 +447,7 @@
     rdfs:label "いつ(出来事)" ;
     rdfs:comment "「いつ」の軸。時点を持つ出来事。関係を実体化するための中心クラス。 「AがBに影響した」を直接のエッジにせず、原則としてこのクラスを介す" ;
     sh:closed true ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#revisionStatus> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#revisionStatus> <https://jgkg.norr-tech.com/def/review#activityContent> <https://jgkg.norr-tech.com/def/review#apiUuid> <https://jgkg.norr-tech.com/def/review#reviewDetail> <https://jgkg.norr-tech.com/def/review#sourcePointer> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -564,7 +564,7 @@
     rdfs:label "何を(法令・事業など)" ;
     rdfs:comment "「何を」の軸。法令・政策・事業・文書・司法判断の上位" ;
     sh:closed true ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/core#sourceSha256> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> <https://jgkg.norr-tech.com/def/review#activity> <https://jgkg.norr-tech.com/def/review#apiUuid> <https://jgkg.norr-tech.com/def/review#detailJson> <https://jgkg.norr-tech.com/def/review#overview> <https://jgkg.norr-tech.com/def/review#personName> <https://jgkg.norr-tech.com/def/review#purpose> <https://jgkg.norr-tech.com/def/review#resourceName> <https://jgkg.norr-tech.com/def/review#responsibility> <https://jgkg.norr-tech.com/def/review#responsibilityRole> <https://jgkg.norr-tech.com/def/review#retrievedAt> <https://jgkg.norr-tech.com/def/review#reviewDetail> <https://jgkg.norr-tech.com/def/review#reviewProject> <https://jgkg.norr-tech.com/def/review#sourcePointer> <https://jgkg.norr-tech.com/def/review#sourceUrl> <https://jgkg.norr-tech.com/def/review#task> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -915,4 +915,293 @@
             sh:order 3 ;
             sh:path <https://jgkg.norr-tech.com/def/org#cityName> ] ;
     sh:targetClass <https://jgkg.norr-tech.com/def/org#Organization> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewActivity> a sh:NodeShape ;
+    rdfs:label "レビューシートに記載された活動" ;
+    rdfs:comment "シートの年度に記載された活動。開催日や参加を推測せず、具体的な発生日は未設定とする。" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path skos:prefLabel ],
+        [ sh:datatype xsd:date ;
+            sh:description "この出来事が起きた日"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#occurred_on> ],
+        [ sh:datatype rdf:langString ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "活動内容" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#activityContent> ],
+        [ sh:datatype xsd:string ;
+            sh:description "RFC 6901のJSON Pointer。空文字は原本全体を指す。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本内のJSON Pointer" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "記載元のレビュー詳細" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原資料のUUID" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ sh:description "この出来事に関与した主体"@ja ;
+            sh:maxCount 1 ;
+            sh:name "関与した主体" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#involves_agent> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/review#ReviewActivity> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewDetail> a sh:NodeShape ;
+    rdfs:label "行政事業レビューの詳細" ;
+    rdfs:comment "年度別事業の公開API詳細原本。担当者UUIDは人の永続的同一性とはみなさない。" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:name "記載された活動" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 10 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#activity> ],
+        [ sh:name "記載された担当" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 11 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#responsibility> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の取得URL" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 13 ;
+            sh:path skos:prefLabel ],
+        [ sh:datatype rdf:langString ;
+            sh:maxCount 1 ;
+            sh:name "事業の目的" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#purpose> ],
+        [ sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "対象事業" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ sh:datatype xsd:string ;
+            sh:description "取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る"@ja ;
+            sh:maxCount 1 ;
+            sh:name "原本のSHA-256" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ sh:datatype rdf:langString ;
+            sh:maxCount 1 ;
+            sh:name "事業の概要" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 9 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#overview> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 12 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:datatype rdf:langString ;
+            sh:maxCount 1 ;
+            sh:name "解決すべき課題" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 8 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#task> ],
+        [ sh:datatype xsd:dateTime ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の取得日時" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ sh:datatype xsd:string ;
+            sh:description "RFC 6901のJSON Pointer。空文字は原本全体を指す。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本内のJSON Pointer" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原資料のUUID" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ sh:datatype xsd:string ;
+            sh:description "原本JSONの値を保持する。名称や関係を推測して補完しない。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の構造化記述" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#detailJson> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/review#ReviewDetail> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewResponsibility> a sh:NodeShape ;
+    rdfs:label "レビューシートの担当記述" ;
+    rdfs:comment "シート別の担当者記述。氏名だけによる人物の名寄せを行わない。" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path skos:prefLabel ],
+        [ sh:datatype xsd:string ;
+            sh:description "RFC 6901のJSON Pointer。空文字は原本全体を指す。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本内のJSON Pointer" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ sh:datatype xsd:string ;
+            sh:description "APIのpeople_in_charge・business_managers等のフィールド名。役職名を合成しない。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原資料の担当区分" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#responsibilityRole> ],
+        [ sh:datatype rdf:langString ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "担当者氏名" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#personName> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "記載元のレビュー詳細" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#reviewDetail> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原資料のUUID" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ sh:datatype xsd:string ;
+            sh:description "原本JSONの値を保持する。名称や関係を推測して補完しない。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の構造化記述" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#detailJson> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/review#ReviewResponsibility> .
+
+<https://jgkg.norr-tech.com/def/review#ReviewSupplement> a sh:NodeShape ;
+    rdfs:label "行政事業レビューの追加情報" ;
+    rdfs:comment "事業別の追加API原本。抽出した関係の根拠位置は成果物のtrace.jsonlでも記録する。" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の取得URL" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourceUrl> ],
+        [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 9 ;
+            sh:path skos:prefLabel ],
+        [ sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "対象事業" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#reviewProject> ],
+        [ sh:datatype xsd:string ;
+            sh:description "取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、 KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る"@ja ;
+            sh:maxCount 1 ;
+            sh:name "原本のSHA-256" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#sourceSha256> ],
+        [ sh:datatype xsd:dateTime ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の取得日時" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#retrievedAt> ],
+        [ sh:datatype xsd:string ;
+            sh:description "RFC 6901のJSON Pointer。空文字は原本全体を指す。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本内のJSON Pointer" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#sourcePointer> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 8 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "追加APIの収集単位" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#resourceName> ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原資料のUUID" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#apiUuid> ],
+        [ sh:datatype xsd:string ;
+            sh:description "原本JSONの値を保持する。名称や関係を推測して補完しない。"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "原本の構造化記述" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/review#detailJson> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/review#ReviewSupplement> .
 

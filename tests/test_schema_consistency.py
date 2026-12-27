@@ -52,12 +52,14 @@ EXPECTED_CLASSES = {
     "org": ["Organization", "GovernmentOrgan", "Ministry"],
     "law": ["Law", "LawRevision"],
     "budget": ["BudgetProject", "Expenditure"],
+    "review": ["ReviewDetail", "ReviewActivity", "ReviewResponsibility", "ReviewSupplement"],
 }
 EXPECTED_MODELS = {
     "core": ["Event", "UnresolvedReference"],
     "org": ["Organization", "GovernmentOrgan", "Ministry"],
     "law": ["Law", "LawRevision"],
     "budget": ["BudgetProject", "Expenditure"],
+    "review": ["ReviewDetail", "ReviewActivity", "ReviewResponsibility", "ReviewSupplement"],
 }
 
 
@@ -613,7 +615,7 @@ def test_government_organ_shape_wording_names_every_literal_segment_the_code_acc
 #: であり、それ自体が欠陥の徴候なので、**落ちた集合が既知の1件だけである
 #: ことを検査する**(下の`test_...`内)。
 _EMIT_PY = Path("src/jgkg/rdf/emit.py")
-_NS_CALL_RE = re.compile(r'ns\["([a-z]+)"\]\["([A-Za-z_]+)"\]')
+_NS_CALL_RE = re.compile(r'ns\["([a-z]+)"\]\["([A-Za-z_][A-Za-z_0-9]*)"\]')
 
 #: `core:label`は LinkML が `skos:prefLabel` へ写すので、
 #: `def/core#label` というIRIは生成物に存在しない(実測)。

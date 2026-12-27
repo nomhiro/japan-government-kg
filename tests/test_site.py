@@ -64,14 +64,14 @@ def test_served_files_use_the_configured_base_uri(tmp_path):
 # =============================================================================
 
 
-def test_module_names_derives_all_five_phase1_modules():
-    """`module_names()`が`*.owl.ttl`から5モジュール全部を導出すること。
+def test_module_names_derives_all_domain_modules():
+    """`module_names()`が`*.owl.ttl`から全モジュールを導出すること。
 
     何があれば落ちるか: `scripts/verify-site.py`が以前手書きしていた
     `("core", "org", "all")`のように固定の一覧に戻すと、`law`/`budget`が
     抜けたままこのテストが落ちる(実際に起きた欠陥そのもの)。
     """
-    assert set(site.module_names(GENERATED)) == {"core", "org", "law", "budget", "all"}
+    assert set(site.module_names(GENERATED)) == {"core", "org", "law", "budget", "review", "all"}
 
 
 def test_build_and_module_names_agree_on_the_module_alias_paths(tmp_path):

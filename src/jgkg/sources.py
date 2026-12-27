@@ -276,6 +276,14 @@ SOURCES["rs-system-api-details"] = replace(
 )
 
 
+SOURCES["rs-system-api-resources"] = replace(
+    SOURCES["rs-system-api-details"], id="rs-system-api-resources",
+    name="行政事業レビュー見える化サイト RSシステム 公開API（事業別追加情報）",
+    note="支出先・資金の流れ・年度別予算執行・活動フロー等。"
+         "実行履歴のresourcesごとに完全性を確認する。原本内のURLと位置を保持する。",
+)
+
+
 def get_source(source_id: str) -> Source:
     if source_id not in SOURCES:
         raise KeyError(f"未登録のソース: {source_id!r}。sources.py に登録してから使う")

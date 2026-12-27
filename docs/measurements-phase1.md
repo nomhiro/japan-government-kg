@@ -3265,3 +3265,40 @@ status=partial。2回目の開始時刻より前のfetched_atを持つ詳細原�
 手動一覧スナップショットはlakeのメタデータへ未接続なので、一覧・詳細とも
 expected_cadence_days=Noneとし、ファイル単位の既存鮮度判定から除外した。
 収集台帳の確認間隔案は保持し、実行単位の鮮度集計は親Issueの残件とする。
+
+
+## 2026-10-11 — Issue #4のRS詳細収集再開と標本KGの実HTTP検証
+
+専用worktree `rs-details-2026/Japan-Goverment-KG`、ブランチ
+`codex/rs-details-2026`。基点は取得開始時のorigin/main `650d24e`。
+f235のdata原本は変更せず、検証済み原本を再利用している。
+2026-10-04の実行は詳細3,239件の保存後、公式APIの502でfailedになった。
+2026-10-11に同じrun_idで再開した。全件の完了は現在取得中であり未確認。
+
+公式一覧のnextはHTTP URLを返した。収集器はURLを直接追わずHTTPS固定で
+次ページ要求を作る。ホスト・年度・ページ番号を検査し、nextのhttp表記を許容する。
+この挙動と、外部の出典URLをKG内エンティティと誤認しないことを回帰テストで確認。
+関連10テスト合格。
+
+保存済み詳細3件を `--allow-partial` で再生成した成果物は
+`data/artifact/rs-details-smoke-v2/`。詳細3、活動7、担当記述4、法令ID接続3、
+未解決参照3、165クアッド。SHACL・参照整合合格、complete=false。
+kg.nq.gz SHA-256は `bb182712f067eaa19d83b59880ca8b3991092961fa6f6c023821bd628ea6d88b`。
+
+Docker DesktopはInference managerの起動エラーで利用できなかった。
+Apache公式配布のFuseki 6.2.0 ZIPとSHA-512を照合し、既存Java 21上で
+TDB2を構築した。データセットの名前付きグラフ件数をmanifestの165と照合。
+`uv run python scripts/verify_rs_api_http.py --artifact data/artifact/rs-details-smoke-v2 --sparql-url http://127.0.0.1:61203/kg/sparql`
+でローカルAPIを実起動し、詳細と近傍の実HTTPが200。
+詳細型ReviewDetail、関係13、近傍ノード8・辺13を確認した。
+証跡は同成果物のhttp-verification.json、検証日時は2026-10-11T02:26:11Z。
+これは標本とローカル経路の確認であり、全件KG・本番・公開配信は未検証。
+自己レビューのみ。
+
+
+同日、利用者によるDocker Desktop起動後、Docker Server 28.3.0の応答を確認した。
+Linuxコンテナでスキーマを再生成し、schema/generatedの全ファイルのSHA-256が
+再生成前と一致した。実行ログはdata/schema-linux-resumed.log。
+全Python検査は968件合格・ベースURI検査1件失敗。その表記を修正後、
+RS収集・KG統合・ベースURIの関連21件が合格し、Ruffとbase_uri --checkも合格した。
+全件収集後のKG・HTTP結果はdata/rs-collection-completion.jsonで別途確認する。

@@ -102,6 +102,10 @@ ENTITY_RELATIONSHIPS_MAX_LIMIT = 200
 IDENTIFYING_PREDICATES: dict[str, str] = {
     "AnnualBudget": "budget:budgetFiscalYear",
     "UnresolvedReference": "core:unresolved_text",
+    "ReviewDetail": "review:apiUuid",
+    "ReviewActivity": "review:activityContent",
+    "ReviewResponsibility": "review:personName",
+    "ReviewSupplement": "review:resourceName",
 }
 
 
@@ -148,6 +152,10 @@ _TYPE_SPECIFICITY: tuple[str, ...] = (
     # (表示名を持たない)が、`/entity`で辿れる必要があるためここには入れる
     "AnnualBudget",
     "BudgetProject",
+    "ReviewDetail",
+    "ReviewActivity",
+    "ReviewResponsibility",
+    "ReviewSupplement",
     "UnresolvedReference",
 )
 
@@ -190,6 +198,7 @@ def _prefixes(base_uri: str) -> str:
         f"PREFIX org: <{base_uri}/def/org#>\n"
         f"PREFIX law: <{base_uri}/def/law#>\n"
         f"PREFIX budget: <{base_uri}/def/budget#>\n"
+        f"PREFIX review: <{base_uri}/def/review#>\n"
     )
 
 

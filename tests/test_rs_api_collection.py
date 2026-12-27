@@ -12,6 +12,8 @@ UID = str(UUID(int=1))
 
 def api_handler(calls, *, invalid=False):
     def handle(request):
+        if request.url.path.endswith("fiscal-years/"):
+            return httpx.Response(200, json=[2026])
         if request.url.path.endswith(f"{UID}/"):
             calls.append(UID)
             if invalid:
@@ -51,6 +53,8 @@ def test_html_failure_is_recorded_and_can_resume(tmp_path):
 def test_changed_inventory_never_marks_complete(tmp_path):
     pages = []
     def handle(request):
+        if request.url.path.endswith("fiscal-years/"):
+            return httpx.Response(200, json=[2026])
         if request.url.path.endswith(f"{UID}/"):
             return httpx.Response(200, json={"id": UID, "fiscal_year": 2026,
                                              "is_published": True})
@@ -70,3 +74,40 @@ def test_scope_and_lock_prevent_concurrent_or_wrong_year_resume(tmp_path):
     wrong = CollectionRun(tmp_path, "rs-project-details", "locked", {"fiscal_year": 2025})
     with pytest.raises(ValueError, match="対象範囲"), wrong.locked():
         pass
+
+
+def test_http_next_is_validated_but_requests_stay_https(tmp_path):
+    other = str(UUID(int=2))
+    seen = []
+    def handle(request):
+        seen.append(str(request.url))
+        if request.url.path.endswith("fiscal-years/"):
+            return httpx.Response(200, json=[2026])
+        if request.url.params:
+            page = request.url.params["page"]
+            uid = UID if page == "1" else other
+            return httpx.Response(200, json={
+                "count": 2,
+                "next": "http://rssystem.go.jp/api/projects/?fiscal_year=2026&page=2&page_size=1000"
+                        if page == "1" else None,
+                "results": [{"id": uid, "fiscal_year": 2026,
+                             "is_published": True, "updated_at": "v1"}],
+            })
+        return httpx.Response(200, json={"id": request.url.path.split("/")[-2],
+                                         "fiscal_year": 2026, "is_published": True})
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        assert collect(2026, tmp_path, "http-next", client=client, interval=0)["status"] == "complete"
+    assert all(url.startswith("https://rssystem.go.jp/") for url in seen)
+
+
+def test_detail_update_disagrees_with_inventory_is_refused(tmp_path):
+    def handle(request):
+        if request.url.path.endswith("fiscal-years/"):
+            return httpx.Response(200, json=[2026])
+        row = {"id": UID, "fiscal_year": 2026, "is_published": True, "updated_at": "v1"}
+        if request.url.path.endswith(f"/{UID}/"):
+            return httpx.Response(200, json={**row, "updated_at": "v2"})
+        return httpx.Response(200, json={"count": 1, "next": None, "results": [row]})
+    with (httpx.Client(transport=httpx.MockTransport(handle)) as client,
+          pytest.raises(ValueError, match="更新日時不一致")):
+        collect(2026, tmp_path, "stale", client=client, interval=0)

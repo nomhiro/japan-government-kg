@@ -1,0 +1,95 @@
+id: https://jgkg.norr-tech.com/def/review
+name: jgkg-review
+title: 日本政府ナレッジグラフ 行政事業レビュー詳細
+description: 公開レビューシートの記述・活動・担当を、シート年度と原本内の位置を保って記録する。第三者による非公式な構造化である。
+license: https://creativecommons.org/licenses/by/4.0/
+prefixes:
+  jgkgreview: https://jgkg.norr-tech.com/def/review#
+  linkml: https://w3id.org/linkml/
+default_prefix: jgkgreview
+default_range: string
+imports:
+  - linkml:types
+  - core
+  - budget
+slots:
+  reviewProject:
+    title: 対象事業
+    range: BudgetProject
+    required: true
+  apiUuid:
+    title: 原資料のUUID
+    required: true
+  sourceUrl:
+    title: 原本の取得URL
+    range: string
+    required: true
+  retrievedAt:
+    title: 原本の取得日時
+    range: datetime
+    required: true
+  sourcePointer:
+    title: 原本内のJSON Pointer
+    required: true
+    description: RFC 6901のJSON Pointer。空文字は原本全体を指す。
+  detailJson:
+    title: 原本の構造化記述
+    required: true
+    description: 原本JSONの値を保持する。名称や関係を推測して補完しない。
+  purpose:
+    title: 事業の目的
+    range: LangString
+  task:
+    title: 解決すべき課題
+    range: LangString
+  overview:
+    title: 事業の概要
+    range: LangString
+  activity:
+    title: 記載された活動
+    range: ReviewActivity
+    multivalued: true
+  responsibility:
+    title: 記載された担当
+    range: ReviewResponsibility
+    multivalued: true
+  reviewDetail:
+    title: 記載元のレビュー詳細
+    range: ReviewDetail
+    required: true
+  activityContent:
+    title: 活動内容
+    range: LangString
+    required: true
+  personName:
+    title: 担当者氏名
+    range: LangString
+    required: true
+  responsibilityRole:
+    title: 原資料の担当区分
+    required: true
+    description: APIのpeople_in_charge・business_managers等のフィールド名。役職名を合成しない。
+  resourceName:
+    title: 追加APIの収集単位
+    required: true
+classes:
+  ReviewDetail:
+    is_a: Work
+    title: 行政事業レビューの詳細
+    description: 年度別事業の公開API詳細原本。担当者UUIDは人の永続的同一性とはみなさない。
+    slots: [reviewProject, apiUuid, sourceUrl, retrievedAt, sourceSha256, sourcePointer, detailJson, purpose, task, overview, activity, responsibility]
+  ReviewActivity:
+    is_a: Event
+    title: レビューシートに記載された活動
+    description: シートの年度に記載された活動。開催日や参加を推測せず、具体的な発生日は未設定とする。
+    slots: [reviewDetail, apiUuid, sourcePointer, activityContent]
+  ReviewResponsibility:
+    is_a: Work
+    title: レビューシートの担当記述
+    description: シート別の担当者記述。氏名だけによる人物の名寄せを行わない。
+    slots: [reviewDetail, apiUuid, sourcePointer, personName, responsibilityRole, detailJson]
+  ReviewSupplement:
+    is_a: Work
+    title: 行政事業レビューの追加情報
+    description: 事業別の追加API原本。抽出した関係の根拠位置は成果物のtrace.jsonlでも記録する。
+    slots: [reviewProject, apiUuid, sourceUrl, retrievedAt, sourceSha256, sourcePointer, detailJson, resourceName]

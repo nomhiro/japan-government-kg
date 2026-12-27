@@ -85,6 +85,7 @@ slots:
   # 以下2つは出典グラフ(graph/provenance)の語彙。どのクラスの slots にも
   # 加えない(UnresolvedReference 等の閉じたシェイプに違反するため)。
   sourceSha256:
+    title: 原本のSHA-256
     description: >-
       取得した一次資料のバイト列のSHA-256。レイクのスナップショットと一致し、
       KGから入力バイト列まで遡れる(レビューI1)。値はレイクのメタデータから取る
