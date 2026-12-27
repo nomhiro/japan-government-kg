@@ -276,6 +276,23 @@ SOURCES["rs-system-api-details"] = replace(
 )
 
 
+SOURCES["political-funds-reports"] = Source(
+    id="political-funds-reports",
+    name="政治資金収支報告書(総務大臣届出分)",
+    url="https://www.soumu.go.jp/senkyo/seiji_s/seijishikin/",
+    # サイト全体の規約(2026-12-27に規約ページで確認)。報告書を書いたのは政治団体で、
+    # 著作権の扱いは個別には書かれていない。加工や公開に使う前に、総務省に確かめる。
+    license=PUBLIC_DATA_LICENSE_1_0,
+    license_url=PUBLIC_DATA_LICENSE_1_0_URL,
+    frequency="ondemand",
+    access="scrape",
+    note="PDF。掲載は公表から3年まで。原本を残すだけで、KGには入れない(裁定B134)。"
+         "寄附をした個人の氏名・住所・職業を含む。同じページに並ぶ政党交付金使途等報告書は対象外",
+    expected_cadence_days=None,
+    citation="出典：総務省ホームページ（https://www.soumu.go.jp/senkyo/seiji_s/seijishikin/）",
+)
+
+
 def get_source(source_id: str) -> Source:
     if source_id not in SOURCES:
         raise KeyError(f"未登録のソース: {source_id!r}。sources.py に登録してから使う")

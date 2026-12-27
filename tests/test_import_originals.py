@@ -11,6 +11,7 @@ import pytest
 
 from jgkg.collection_runs import CollectionRun
 from jgkg.connectors.rs_system import RS_GROUP_FILENAMES
+from jgkg.sources import SOURCES
 
 _SPEC = importlib.util.spec_from_file_location(
     "import_originals", Path(__file__).resolve().parents[1] / "scripts" / "import-originals.py"
@@ -44,11 +45,16 @@ def test_every_kind_of_rs_file_is_accepted(tmp_path):
     assert refused == []
 
 
+def test_every_accepted_source_is_registered():
+    assert set(mod.ALLOWED) <= set(SOURCES)
+    assert "political-funds-reports" in mod.ALLOWED
+
+
 def test_unknown_source_is_refused(tmp_path):
-    _put(tmp_path, "political-funds", "a.pdf")
+    _put(tmp_path, "no-such-source", "a.pdf")
     rows, refused = mod.plan(tmp_path)
     assert rows == []
-    assert refused == ["political-funds/2026-01-02/a.pdf"]
+    assert refused == ["no-such-source/2026-01-02/a.pdf"]
 
 
 def test_blob_name_is_the_content_hash(tmp_path):
@@ -74,6 +80,18 @@ def test_a_file_without_its_record_is_refused(tmp_path):
     _put(tmp_path, "egov-law", "laws.jsonl")
     (tmp_path / "egov-law/2026-01-02/laws.jsonl.meta.json").unlink()
     assert mod.plan(tmp_path) == ([], ["egov-law/2026-01-02/laws.jsonl"])
+
+
+def test_a_record_without_its_file_is_reported(tmp_path):
+    _put(tmp_path, "egov-law", "laws.jsonl")
+    (tmp_path / "egov-law/2026-01-02/laws.jsonl").unlink()
+    assert mod.plan(tmp_path) == ([], ["egov-law/2026-01-02/laws.jsonl"])
+
+
+def test_the_url_in_the_record_reaches_the_ledger(tmp_path):
+    _put(tmp_path, "political-funds-reports", "a.pdf", url="https://example.test/a.pdf")
+    [row] = mod.plan(tmp_path)[0]
+    assert row["requested_url"] == "https://example.test/a.pdf"
 
 
 def test_a_file_at_another_depth_is_reported(tmp_path):
@@ -131,7 +149,7 @@ def test_an_unfinished_run_keeps_its_status(tmp_path):
 
 
 def test_a_run_of_an_unknown_source_is_refused(tmp_path):
-    assert mod.plan_run(_run(tmp_path, "political-funds")) == ([], ["political-funds/r1"])
+    assert mod.plan_run(_run(tmp_path, "no-such-source")) == ([], ["no-such-source/r1"])
 
 
 def test_a_file_the_run_does_not_know_is_reported(tmp_path):
@@ -278,7 +296,7 @@ def test_a_folder_with_nothing_in_it_stops_the_import(tmp_path, store):
 
 def test_refused_files_make_the_exit_code_nonzero(tmp_path, store, capsys):
     _put(tmp_path, "egov-law", "laws.jsonl", b"abc")
-    _put(tmp_path, "political-funds", "a.pdf")
+    _put(tmp_path, "no-such-source", "a.pdf")
     assert mod.main(["--account", "x", "--execute", "--lake", str(tmp_path)]) == 1
     assert list(_raw(store).values()) == [b"abc"]
-    assert "断る political-funds/2026-01-02/a.pdf" in capsys.readouterr().out
+    assert "断る no-such-source/2026-01-02/a.pdf" in capsys.readouterr().out
