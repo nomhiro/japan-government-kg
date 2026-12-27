@@ -50,6 +50,7 @@ def _full_build(out_dir: Path) -> None:
     """
     made = site.build(GENERATED, out_dir)
     site.write_headers(made, out_dir)
+    site.write_swa_config(made, out_dir)
     (out_dir / "def" / "index.html").write_text("<html><body>def</body></html>", encoding="utf-8")
     # 404ページ(裁定B113)。`build-site.sh` が `templates/404.html` から
     # コピーする。非公式であることの明示を含む必要がある。
@@ -102,6 +103,16 @@ def test_check_site_build_detects_a_missing_def_index_page(tmp_path):
     result = _run(tmp_path)
     assert result.returncode == 1
     assert "一覧ページ" in result.stdout
+
+
+def test_check_site_build_detects_a_missing_azure_config(tmp_path):
+    """裁定B129: 配信設定が無いまま配ると、語彙が`application/octet-stream`で返る。"""
+    _full_build(tmp_path)
+    (tmp_path / "staticwebapp.config.json").unlink()
+
+    result = _run(tmp_path)
+    assert result.returncode == 1
+    assert "staticwebapp.config.json" in result.stdout
 
 
 def test_check_site_build_detects_a_missing_app(tmp_path):
