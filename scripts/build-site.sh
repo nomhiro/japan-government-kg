@@ -97,7 +97,7 @@ for p in sorted(made):
 "
 
 echo
-echo "完了: site/ を Cloudflare Pages に配信する"
+echo "完了: site/ を配信する"
 echo "  プレビュー: npx wrangler pages dev site"
 echo "  公開:       **通常は不要。** main へ push すれば ci.yml の deploy ジョブが"
 echo "              自動で配信し、直後に本番を検査する(CD)。"

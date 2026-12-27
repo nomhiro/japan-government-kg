@@ -206,7 +206,7 @@ jobs:
           # linkml や Jena のような厳密固定はしない)。
           npx --yes wrangler@4 pages deploy site --project-name jgkg --branch main
 
-      - name: Verify production after deploying
+      - name: Verify the standby site after deploying
         if: steps.deploy.outputs.skipped != 'true'
         run: |
           # **伝播待ちはCDNを迂回した取得で行う**(裁定B107。裁定B84の対処の訂正)。
@@ -223,18 +223,21 @@ jobs:
           # いまは `--wait-attempts`(迂回した取得で最大5分待つ。素の取得はしない)
           # → `--attempts`(素の取得。エッジの反映待ちを3回だけ吸収)の順に走る。
           # ゲートは弱めていない: 本当に違うバイト列は待っても一致しない。
-          if uv run python scripts/verify-site.py https://jgkg.norr-tech.com --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30; then
-            echo "本番の検査に合格した"
+          #
+          # **検査するのは pages.dev の側である**(裁定B131)。本番のドメインは
+          # Azure を指しており、ここで見ると別の配信の結果を見てしまう。
+          if uv run python scripts/verify-site.py https://jgkg.pages.dev --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30; then
+            echo "控えの配信の検査に合格した"
             exit 0
           fi
-          echo "::error::配信は成功したが、本番の検査が通らない。「配信元がビルド成果物を配っていない」なら配備が届いていないか配信漏れ。NG行が「本文がHTML…配信元には正しいバイト列がある」ならCDNに古い応答が居座っている(内容ハッシュを変えるかキャッシュを消すこと)。「本文はHTMLではない」なら配備されたバイト列が実際に違う"
+          echo "::error::配信は成功したが、控えの配信の検査が通らない。「配信元がビルド成果物を配っていない」なら配備が届いていないか配信漏れ。NG行が「本文がHTML…配信元には正しいバイト列がある」ならCDNに古い応答が居座っている(内容ハッシュを変えるかキャッシュを消すこと)。「本文はHTMLではない」なら配備されたバイト列が実際に違う"
           exit 1
 
   # ---------------------------------------------------------------------------
-  # 同じサイトを、Azure Static Web Apps にも配る(裁定B129)
+  # 本番の配信。Azure Static Web Apps に配る(裁定B129・B131)
   #
-  # 本番のDNSはまだCloudflareを指している。切り替えの日に中身が古くないように、
-  # mainへ入るたびに両方へ配り、同じ検査にかける。
+  # 上の `deploy`(Cloudflare Pages)は、DNSを戻せるように残している控えである。
+  # 両方へ配り、同じ検査にかける。
   #
   # 鍵は保存しない。GitHubの短命のトークンでサインインし、配信用トークンは
   # その場で読む。IDなどの値は、公開のログに出ないように secrets に置いている。
@@ -310,7 +313,5 @@ jobs:
           skip_app_build: true
           skip_api_build: true
 
-      - name: Verify the Azure site after deploying
-        env:
-          SITE_URL: ${{ secrets.AZURE_SITE_URL }}
-        run: uv run python scripts/verify-site.py "$SITE_URL" --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30
+      - name: Verify production after deploying
+        run: uv run python scripts/verify-site.py https://jgkg.norr-tech.com --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30
