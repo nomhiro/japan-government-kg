@@ -306,6 +306,7 @@ describe("EntityPage(組織・法令・支出・汎用: 型分岐の配線を確
       attributes: {},
       relationships: {},
       graphs,
+      incoming_totals: [],
       relationships_limit: 50,
       relationships_truncated: false,
       ...overrides,

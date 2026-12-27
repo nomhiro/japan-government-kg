@@ -365,11 +365,64 @@ def test_entity_detail_relationships_not_truncated_when_limit_is_generous(client
 
 
 def test_entity_detail_relationships_truncate_with_a_small_limit(client):
+    """上限は、入ってくる関係にだけ効く(裁定B121)。出ていく関係は切らない。"""
     detail = get_entity_detail(client, BASE, PROJECT_CORE_ID, limit=2)
     assert detail is not None
     assert detail.relationships_truncated is True
-    total = sum(len(v) for v in detail.relationships.values())
-    assert total == 2, detail.relationships
+    rels = [r for rs in detail.relationships.values() for r in rs]
+    assert sum(r.direction == "incoming" for r in rels) == 2, detail.relationships
+    assert sum(r.direction == "outgoing" for r in rels) == 2, detail.relationships
+
+
+def test_small_limit_does_not_hide_ministry_and_basis_law(client):
+    """**入ってくる関係が上限に達しても、所管府省と根拠法令は必ず返る**(裁定B121)。
+
+    直す前は、両方向を1本の`ORDER BY ?direction ... LIMIT`で切っていた。
+    "incoming" が "outgoing" より前に並ぶので、支出の多い事業では
+    所管府省も根拠法令も1件も返らず、画面が「記録されていません」と
+    事実と違うことを書いた(公開中のKGで541事業)。
+    """
+    detail = get_entity_detail(client, BASE, PROJECT_CORE_ID, limit=1)
+    assert detail is not None
+    outgoing = {r.predicate for rs in detail.relationships.values()
+                for r in rs if r.direction == "outgoing"}
+    assert outgoing == {"ministry", "basisLaw"}
+
+
+def test_incoming_totals_count_what_the_limit_left_out(client):
+    """上限で切っても、入ってくる関係の本当の件数が述語と型ごとに分かる(裁定B121)。
+
+    「0件」と「まだ取得していない」を画面が区別するための値。
+    期待値は、上限を十分に大きくしたときに実際に返る件数から作る
+    (件数の手書きを増やさない)。
+    """
+    everything = get_entity_detail(client, BASE, PROJECT_CORE_ID, limit=200)
+    cut = get_entity_detail(client, BASE, PROJECT_CORE_ID, limit=1)
+    assert everything is not None and cut is not None
+    expected: dict[tuple[str, str], int] = {}
+    for type_name, rs in everything.relationships.items():
+        for r in rs:
+            if r.direction == "incoming":
+                expected[(r.predicate, type_name)] = expected.get((r.predicate, type_name), 0) + 1
+    assert len(expected) >= 2, "述語と型の組が1つ以下だと、分けて数えていることを確かめられない"
+    for detail in (everything, cut):
+        assert {(t.predicate, t.type): t.total for t in detail.incoming_totals} == expected
+
+
+def test_incoming_totals_put_dual_typed_entities_under_the_most_specific_type(kg, client):
+    """2つの型を持つ相手を、2回数えない。`relationships`と同じ型の下に数える。"""
+    detail = get_entity_detail(client, BASE, PROJECT_CORE_ID, limit=200)
+    assert detail is not None
+    target = URIRef(f"{BASE}/id/{PROJECT_CORE_ID}")
+    predicate = URIRef(f"{BASE}/def/budget#project")
+    graph = next(g for _, p, _, g in kg.quads((None, predicate, target, None)))
+    ministry = URIRef(f"{BASE}/id/{MINISTRY_ID}")
+    kg.graph(graph).add((ministry, predicate, target))
+    after = get_entity_detail(RdflibKGClient(kg), BASE, PROJECT_CORE_ID, limit=1)
+    assert after is not None
+    by_type = {t.type: t.total for t in after.incoming_totals if t.predicate == "project"}
+    assert by_type["Ministry"] == 1
+    assert "GovernmentOrgan" not in by_type
 
 
 # =============================================================================

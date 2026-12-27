@@ -33,6 +33,7 @@ const START_ENTITY: EntityDetailResponse = {
   attributes: {},
   relationships: {},
   graphs: {},
+  incoming_totals: [],
   relationships_limit: 50,
   relationships_truncated: false,
 };
