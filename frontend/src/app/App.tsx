@@ -4,6 +4,7 @@ import { DataPage } from "../features/data/DataPage";
 import { EntityPage } from "../features/entity/EntityPage";
 import { TopPage } from "../features/overview/TopPage";
 import { PathPage } from "../features/path/PathPage";
+import { PrivacyPage } from "../features/privacy/PrivacyPage";
 import { SearchPage } from "../features/search/SearchPage";
 import { ExplorePage } from "../features/explore/ExplorePage";
 import { navigate } from "../router";
@@ -61,6 +62,8 @@ function Body({ route }: { route: ReturnType<typeof useRoute> }): JSX.Element {
       return <ChatPage />;
     case "data":
       return <DataPage />;
+    case "privacy":
+      return <PrivacyPage />;
     case "notFound":
       return <NotFound hash={route.hash} />;
   }

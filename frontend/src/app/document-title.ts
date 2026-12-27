@@ -48,6 +48,8 @@ export function titleForRoute(route: Route): string | null {
       return pageTitle("聞く");
     case "data":
       return pageTitle("データとAPI");
+    case "privacy":
+      return pageTitle("個人情報の扱い");
     case "notFound":
       return pageTitle("このページはありません");
   }

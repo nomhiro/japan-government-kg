@@ -43,6 +43,7 @@ describe("titleForRoute", () => {
       { name: "path" } as const,
       { name: "chat" } as const,
       { name: "data" } as const,
+      { name: "privacy" } as const,
       { name: "notFound", hash: "" } as const,
     ];
     for (const route of routes) {
