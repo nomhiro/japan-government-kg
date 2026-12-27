@@ -10,6 +10,7 @@
 現れるものを列挙し、それを正とする(`required_paths`)。ハードコードすると、
 モジュールを増やしたときに黙って抜け落ちる — このプロジェクトで3回起きた型である。
 """
+import json
 import shutil
 from pathlib import Path
 
@@ -271,6 +272,50 @@ def write_headers(made: set[str], out_dir: Path) -> Path:
     """
     path = out_dir / "_headers"
     path.write_text(build_headers(made), encoding="utf-8", newline="\n")
+    return path
+
+
+def build_swa_config(made: set[str]) -> dict[str, object]:
+    """Azure Static Web Apps の配信設定を、`build()`が実際に作ったパスから作る(裁定B127)。
+
+    `build_headers()`と同じ応答になるようにする。書き方が違うのは次の点である。
+
+    - **拡張子の無いパス(`/def/core`)は、同じ内容の`.owl.ttl`へ読み替える。**
+      拡張子の無いファイルは`application/octet-stream`で返り、routes に書いた
+      `Content-Type`は効かない(実測 2026-12-27)。型は`mimeTypes`で拡張子に付ける。
+    - 未知のパスは404のまま`404.html`を返す。`navigationFallback`は書かない。
+      書くと、欠けた資産に200でアプリのHTMLが返る(裁定B113と同じ事故になる)。
+    """
+    cache = {"Cache-Control": "public, max-age=3600, must-revalidate"}
+    routes: list[dict[str, object]] = []
+    for path in sorted(p for p in made if p.startswith("/def/")):
+        route: dict[str, object] = {"route": path, "headers": cache}
+        if not path.endswith(".ttl"):
+            route["rewrite"] = f"{path}.owl.ttl"
+        routes.append(route)
+    routes.append({"route": "/assets/*", "headers": cache})
+    return {
+        "trailingSlash": "auto",
+        "routes": routes,
+        "responseOverrides": {"404": {"rewrite": "/404.html", "statusCode": 404}},
+        "mimeTypes": {
+            ".html": "text/html; charset=utf-8",
+            ".ttl": "text/turtle; charset=utf-8",
+            ".txt": "text/plain; charset=utf-8",
+        },
+        "globalHeaders": {
+            "Access-Control-Allow-Origin": "*",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "X-Content-Type-Options": "nosniff",
+        },
+    }
+
+
+def write_swa_config(made: set[str], out_dir: Path) -> Path:
+    """`build_swa_config()`の内容を`out_dir/staticwebapp.config.json`に書く。"""
+    path = out_dir / "staticwebapp.config.json"
+    body = json.dumps(build_swa_config(made), ensure_ascii=False, indent=2) + "\n"
+    path.write_text(body, encoding="utf-8", newline="\n")
     return path
 
 

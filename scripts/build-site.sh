@@ -53,6 +53,9 @@ for p in sorted(made):
 # しまう(要修正2と同じ欠陥の型)。
 headers_path = site.write_headers(made, pathlib.Path('site'))
 print(f'  {headers_path} ({len(made) - 1} パス分のブロック + 共通ブロック)')
+
+# Azure Static Web Apps の配信設定(裁定B127)。同じmadeから作る。
+print(f'  {site.write_swa_config(made, pathlib.Path(\"site\"))}')
 "
 
 # **一覧ページ(裁定B81)は手書きの静的ページ。** ソースは`templates/`に置く

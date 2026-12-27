@@ -70,6 +70,7 @@ site/sitemap.txt
 # 最終レビュー要修正1(裁定B40): _headers も build-site.sh が made から
 # 生成する(手書きのワイルドカードをやめた)。正は schema/generated/ 側
 site/_headers
+site/staticwebapp.config.json
 
 # アプリ(裁定B81)のビルド成果物。正は frontend/(ソース)。
 # site.sync_app() が frontend/dist/ から書く——index.html はもう手書きの
