@@ -59,7 +59,7 @@ print(f'  {site.write_swa_config(made, pathlib.Path(\"site\"))}')
 "
 
 # **一覧ページ(裁定B81)は手書きの静的ページ。** ソースは`templates/`に置く
-# ——`site/`の中に置かないのは、`site/`全体がそのままCloudflare Pagesの
+# ——`site/`の中に置かないのは、`site/`全体がそのまま
 # 配信ルートになるため、`site/`直下に置いたファイルは(意図せず)配信対象に
 # なってしまう(実際に`site/def-index.html`という形で試し、
 # `https://.../def-index.html`が誤って200を返すことをwrangler pages dev
@@ -101,12 +101,7 @@ echo "完了: site/ を配信する"
 echo "  プレビュー: npx wrangler pages dev site"
 echo "  公開:       **通常は不要。** main へ push すれば ci.yml の deploy ジョブが"
 echo "              自動で配信し、直後に本番を検査する(CD)。"
-echo "              手元から配信する必要があるとき(secret未設定・CI障害など)のみ:"
-echo "                npx wrangler pages deploy site --project-name jgkg --branch main"
-echo "              **--branch main は必須。** 省略すると wrangler が現在のgitブランチ名を"
-echo "              使い、本番ではなくそのブランチのプレビュー配信になる(独自ドメインは"
-echo "              更新されない)。2026-08-25に実際に踏んだ: worktreeのブランチ名で"
-echo "              デプロイが成功したのに jgkg.norr-tech.com は古いままだった。"
+echo "              配信だけが失敗したときは: gh run rerun <実行番号> --failed"
 echo
 echo "**サイト(オントロジー)の配信はCDで自動化されている。**"
 echo "手作業で意図を表明する必要があるのは**データ成果物の配布**のほう:"
