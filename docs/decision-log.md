@@ -9117,6 +9117,25 @@ SHACL、参照整合、重複行を検査する。
 **この規則の試験に出てくる人名は、すべて作り物である。** 実データの名前を、試験、
 文書、Issueに書かない。
 
+## 裁定B129 — mainに入るたびに、Azureの側にもサイトを配る（2026-12-27）
+
+裁定B127の残り。DNSを切り替える日に中身が古くないように、`ci.yml` の `deploy-azure` が
+同じ組み立て済みのサイトをStatic Web Appsへ配り、`verify-site.py` の同じ検査にかける。
+**本番のDNSはまだCloudflare Pagesを指しており、そちらへの配信も続ける。**
+
+- **鍵を保存しない。** GitHubが発行する短命のトークンでサインインし、配信用トークンは
+  その場で読む。信頼するのは、このリポジトリのmainだけである。
+- **できることは、配信用トークンを読むことだけにした。** 既製の役割では、サイトの設定や
+  独自ドメインまで変えられる。役割とIDは `infra/site/deployer.bicep` にある。
+- 主体の文字列には、所有者とリポジトリの番号が入る。推測で書かず、
+  `gh api repos/<所有者>/<リポジトリ>/actions/oidc/customization/sub` で読む。
+- IDやリソースの名前は秘密ではないが、公開のログに出ないよう、リポジトリの secrets に置く
+  （`AZURE_SITE_CLIENT_ID`、`AZURE_TENANT_ID`、`AZURE_SUBSCRIPTION_ID`、`AZURE_SITE_NAME`、
+  `AZURE_SITE_RESOURCE_GROUP`、`AZURE_SITE_URL`）。変数 `AZURE_SITE_DEPLOY` が `true` のときだけ動く。
+- 読み替えの設定が実際のファイルと食い違っていないかを、配る前に `check-site-build.py` が見る。
+
+残っていること: DNSの切り替え、毎日のサイト検査の向き先の確認。
+
 ## 裁定B130 — 集めている資料と個人情報の扱いを、サイトで公表する（2026-12-27）
 
 所有者の判断。集めている公開資料に、個人の氏名が含まれることがある。使う目的、

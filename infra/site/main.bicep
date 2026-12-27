@@ -12,6 +12,12 @@ param siteName string
 @description('管理情報を置く地域。静的ファイルは、ここに関係なく各地の拠点から配られる')
 param location string = 'eastasia'
 
+@description('CIが配信に使うIDの名前。空なら作らない')
+param deployerIdentityName string = ''
+
+@description('信頼するワークフローの主体。`gh api repos/<所有者>/<リポジトリ>/actions/oidc/customization/sub` の sub_claim_prefix に `:ref:refs/heads/main` を付ける')
+param githubSubject string = ''
+
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
   location: location
@@ -26,4 +32,17 @@ module site 'site.bicep' = {
   }
 }
 
+module deployer 'deployer.bicep' = if (!empty(deployerIdentityName)) {
+  name: 'deployer'
+  scope: rg
+  params: {
+    siteName: siteName
+    location: location
+    identityName: deployerIdentityName
+    githubSubject: githubSubject
+  }
+  dependsOn: [site]
+}
+
+output deployerClientId string = empty(deployerIdentityName) ? '' : deployer!.outputs.clientId
 output defaultHostname string = site.outputs.defaultHostname
