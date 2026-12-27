@@ -84,23 +84,28 @@ def path_of(source_id: str, fetched_on: datetime.date, filename: str) -> Path:
     return _dir(source_id, fetched_on) / filename
 
 
+def _read(meta: Path) -> Snapshot:
+    data = json.loads(meta.read_text(encoding="utf-8"))
+    return Snapshot(
+        source_id=data["source_id"],
+        fetched_on=datetime.date.fromisoformat(data["fetched_on"]),
+        path=Path(data["path"]),
+        sha256=data["sha256"],
+        byte_size=data["byte_size"],
+    )
+
+
+def find(source_id: str, fetched_on: datetime.date, filename: str) -> Snapshot | None:
+    """コミット済みのスナップショット1件。無ければNone。ほかの記録は読まない。"""
+    meta = _dir(source_id, fetched_on) / f"{filename}.meta.json"
+    return _read(meta) if meta.exists() else None
+
+
 def list_snapshots(source_id: str) -> list[Snapshot]:
     root = Path(get_settings().lake_dir) / source_id
     if not root.exists():
         return []
-    out: list[Snapshot] = []
-    for meta in sorted(root.glob("*/*.meta.json")):
-        data = json.loads(meta.read_text(encoding="utf-8"))
-        out.append(
-            Snapshot(
-                source_id=data["source_id"],
-                fetched_on=datetime.date.fromisoformat(data["fetched_on"]),
-                path=Path(data["path"]),
-                sha256=data["sha256"],
-                byte_size=data["byte_size"],
-            )
-        )
-    return out
+    return [_read(meta) for meta in sorted(root.glob("*/*.meta.json"))]
 
 
 def latest(source_id: str) -> datetime.date | None:

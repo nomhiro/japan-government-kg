@@ -105,7 +105,7 @@ def test_a_page_of_an_unknown_shape_is_not_kept(page):
     assert _names() == []
 
 
-@pytest.mark.parametrize("report", ["SK20230929", "SS20241129", "../x", "SD2024"])
+@pytest.mark.parametrize("report", ["SK20230929", "../x", "SD2024", "SS20241129/SF"])
 def test_only_the_reports_we_may_take_are_requested(report):
     """SK(政党交付金使途等報告書)は、個別法令の制約があると総務省が書いている。"""
     seen: list = []
@@ -146,3 +146,84 @@ def test_the_general_command_points_to_this_one(capsys):
 
     assert main(["--source", mod.SOURCE_ID, "--fetched-on", "2026-01-02"]) != 0
     assert "jgkg.connectors.political_funds" in capsys.readouterr().err
+
+
+ROOT = "/senkyo/seiji_s/seijishikin"
+REGULAR = {
+    f"{ROOT}/reports/SS20241129/": f'''<a href="/english/index.html">E</a>
+<a href="{ROOT}/reports/SS20241129/SF/000010.html">架空の党</a>
+<a href="{ROOT}/reports/SS20241129/SG/index.html">まとめ</a>'''.encode(),
+    f"{ROOT}/reports/SS20241129/SF/000010.html": f'''<a href="{ROOT}/">戻る</a>
+<a href="{ROOT}/contents/SS20241129/000010_0012.pdf">架空の党</a>'''.encode(),
+    # まとめのページは、ほかのページと同じPDFも指す。名前に空白の入ったPDFが実物にある。
+    f"{ROOT}/reports/SS20241129/SG/index.html": f'''<a href="{ROOT}/reports/gaiji1.html">字</a>
+<a href="{ROOT}/contents/SS20241129/000010_0012.pdf">架空の党</a>
+<a href="{ROOT}/contents/SS20241129/000020_0001 .pdf">架空の会</a>'''.encode(),
+    f"{ROOT}/contents/SS20241129/000010_0012.pdf": PDF + b"1",
+    f"{ROOT}/contents/SS20241129/000020_0001 .pdf": PDF + b"2",
+}
+
+
+def _regular_client(pages: dict, seen: list | None = None) -> httpx.Client:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request.url.path)
+        body = pages.get(request.url.path)
+        return httpx.Response(404) if body is None else httpx.Response(200, content=body)
+
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+def test_a_regular_report_is_taken_through_its_sub_pages(tmp_path):
+    seen: list = []
+    _, missing = mod.fetch_report("SS20241129", DAY, client=_regular_client(REGULAR, seen), interval=0)
+    assert missing == []
+    assert _names() == [
+        "SS20241129.html",
+        "SS20241129_000010_0012.pdf",
+        "SS20241129_000020_0001 .pdf",
+        "SS20241129_SF_000010.html",
+        "SS20241129_SG_index.html",
+    ]
+    # ページを全部読んでからPDFを取る。同じPDFは1回しか取らない。
+    assert seen == [*list(REGULAR)[:3], *list(REGULAR)[3:]]
+    folder = tmp_path / mod.SOURCE_ID / "2026-01-02"
+    for name, end in {
+        "SS20241129_SF_000010.html": "/reports/SS20241129/SF/000010.html",
+        "SS20241129_000020_0001 .pdf": "/contents/SS20241129/000020_0001%20.pdf",
+    }.items():
+        assert json.loads((folder / f"{name}.meta.json").read_text(encoding="utf-8"))["url"].endswith(end)
+
+
+@pytest.mark.parametrize(
+    ("path", "extra"),
+    [
+        ("reports/SS20241129/", b'<a href="/senkyo/seiji_s/seijishikin/reports/SS20241129/new/1.html">'),
+        ("reports/SS20241129/", b"<a href='/senkyo/seiji_s/seijishikin/reports/SS20241129/SF/000020.html'>"),
+        ("reports/SS20241129/", b'<a href="/senkyo/seiji_s/seijishikin/contents/SS20241129/1.pdf">'),
+        ("reports/SS20241129/SF/000010.html", b'<a href="/senkyo/seiji_s/seijishikin/contents/SS20251128/1.pdf">'),
+        ("reports/SS20241129/SF/000010.html", b'<a href="/senkyo/seiji_s/seijishikin/reports/SS20241129/SF/2.html">'),
+        ("reports/SS20241129/SF/000010.html", b"<a href='/x/1.pdf'>"),
+        ("reports/SS20241129/SF/000010.html", b'<a href="/senkyo/seiji_s/seijishikin/contents/SS20241129/1">'),
+    ],
+)
+def test_a_regular_report_of_an_unknown_shape_takes_no_pdf(path, extra):
+    pages = dict(REGULAR)
+    pages[f"{ROOT}/{path}"] += extra
+    with pytest.raises(mod.UnexpectedResponseError):
+        mod.fetch_report("SS20241129", DAY, client=_regular_client(pages), interval=0)
+    assert not [n for n in _names() if n.endswith(".pdf")]
+
+
+def test_a_missing_sub_page_stops_the_report():
+    pages = {k: v for k, v in REGULAR.items() if not k.endswith("SG/index.html")}
+    with pytest.raises(httpx.HTTPStatusError):
+        mod.fetch_report("SS20241129", DAY, client=_regular_client(pages), interval=0)
+
+
+def test_looking_for_one_file_does_not_read_every_record(monkeypatch):
+    """数千件を1本ずつ取るので、毎回すべての記録を読むと、件数の2乗で遅くなる。"""
+    mod.fetch_report("SD20240229", DAY, client=_client(GOOD), interval=0)
+    monkeypatch.setattr(lake, "list_snapshots", lambda source_id: pytest.fail("全部の記録を読んだ"))
+    results, _ = mod.fetch_report("SD20240229", DAY, client=_client({}), interval=0)
+    assert [r.skipped for r in results] == [True] * 3
