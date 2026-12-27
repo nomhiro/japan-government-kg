@@ -20,7 +20,8 @@ APIのイメージは、mainのcommitを `git archive` で書き出し、レジ�
 
 毎日のサイト検査を再開し、APIの答えを1件問う段を足した（裁定B124）。
 原本の非公開の置き場を作り、氏名の見つからない種類から置き始めた（裁定B125）。
-原本は東日本と西日本の2か所に写る。画面もAzureへ移す（試しの場所で検査に合格。本番は未切替。裁定B126・B127）。
+氏名の入りうる種類も、利用目的を公表した後に移した（裁定B133）。
+原本は東日本と西日本の2か所に写る（裁定B126）。
 毎日の取得はまだ無い。
 
 団体と確かめられない支払先の名前を、KGから外した（裁定B128）。新しい版
@@ -30,7 +31,7 @@ APIのイメージは、mainのcommitを `git archive` で書き出し、レジ�
 再起動した。同じ負荷をもう一度かけても起きなかった。記録が残っておらず、理由は分からない。
 
 本番のサイトの配信を、Cloudflare PagesからAzureに切り替えた（裁定B129・B131）。
-Pagesへの配信は、同じ日にやめた（裁定B132）。集めている資料と個人情報の扱いを、
+Pagesへの配信は同じ日にやめ、プロジェクトも消した（裁定B132・B133）。集めている資料と個人情報の扱いを、
 サイトの `#/privacy` に載せた（裁定B130）。2026-12-27より前に公開した4つの版は、
 下書きに戻した（裁定B128）。
 
@@ -206,7 +207,7 @@ Phase 1 完了後、「**更新の一巡を人から切り離す**」(A)と「**
 | テストのネットワーク | **構造的に到達可能**(実際に政府APIへ意図せずアクセスした) | `tests/conftest.py` で既定遮断 |
 | サイト配信 | 手作業 | **CD**(main への push で自動配信 → 直後に本番を検査) |
 
-**CDの前提**: リポジトリのsecretに `CLOUDFLARE_API_TOKEN`(スコープ: Account → Cloudflare Pages → Edit)と `CLOUDFLARE_ACCOUNT_ID`。**未設定なら警告して飛ばす**(日次の `site-check.yml` が翌日に検出する)。
+**CDの前提**: 2026-12-27からの配信先はAzureである。要る secrets と変数は裁定B129にある。変数 `AZURE_SITE_DEPLOY` が `true` のときだけ配信する(配信を止めている間も、日次の `site-check.yml` が本番の古さを検出する)。
 
 **サイトはCDにできるがデータ成果物はできない。** `site/def/` はコミット済みの `schema/generated/*.ttl` から完全に導出できるが、`data/artifact/` は `.gitignore` 対象で、作り直すにはレイク(政府データそのもの)が必要。**データの配布は本質的にローカルの操作**である。
 
@@ -800,7 +801,7 @@ Phase 0 の全体レビューで出た指摘のうち、マージ前に直さず
   **このラウンドで両方直した**(`site.module_names()`からの導出に
   変更・_headersも生成物化)。ローカル再ビルド(15パス)には合格する
   ことを実測で確認済みだが、**live側の反映には利用者による
-  `npx wrangler pages deploy site --project-name jgkg --branch main` の実行が必要だった**(**その後CDを導入した** — `ci.yml` の deploy ジョブが main への push で自動配信し、直後に `verify-site.py` で本番を検査する。`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のsecret設定が前提で、未設定なら警告して飛ばす)
+  `npx wrangler pages deploy site --project-name jgkg --branch main` の実行が必要だった**(**その後CDを導入した** — `ci.yml` の deploy ジョブが main への push で自動配信し、直後に `verify-site.py` で本番を検査する。2026-12-27に配信先をAzureへ替え、Cloudflareのsecretは消した。裁定B133)
   (公開は外向き操作のため、実行者が意図して行う設計。このコミット時点
   ではまだ実行されていない)。
   **設計書の原則1「本体はオントロジーとKG、アプリは検証装置」の本体が、
