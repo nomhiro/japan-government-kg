@@ -18,10 +18,7 @@ class FetchResult:
 
 
 def _existing(source_id: str, fetched_on: datetime.date, filename: str) -> Snapshot | None:
-    for snap in lake.list_snapshots(source_id):
-        if snap.fetched_on == fetched_on and snap.path.name == filename:
-            return snap
-    return None
+    return lake.find(source_id, fetched_on, filename)
 
 
 def fetch_to_lake(

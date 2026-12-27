@@ -5,9 +5,9 @@
 総務省のサイトでの掲載は、公表から3年で終わる。待つと取れなくなるので、原本だけを
 先に残す(裁定B134)。KGには入れない。寄附をした個人の氏名・住所・職業が載っている。
 
-引数は、一覧ページの名前である。`SD` は解散分、`SA` は追加分。
+引数は、一覧ページの名前である。`SD` は解散分、`SA` は追加分、`SS` は定期公表。
 
-- `SS`(定期公表)は、一覧の形が違うので、まだ受け取らない。
+- `SS` は、一覧の下に区分ごとのページがあり、PDFはそこに載っている。
 - `SK` は「政党交付金使途等報告書」で、別の資料である。個別法令による利用の制約があると
   総務省が書いているので、受け取らない。
 
@@ -18,6 +18,8 @@ import datetime
 import re
 import sys
 import time
+from collections.abc import Callable
+from urllib.parse import quote
 
 import httpx
 
@@ -25,7 +27,8 @@ from jgkg.connectors.base import FetchResult, fetch_to_lake
 
 SOURCE_ID = "political-funds-reports"
 BASE_URL = "https://www.soumu.go.jp/senkyo/seiji_s/seijishikin"
-REPORT = re.compile(r"S[DA]\d{8}")
+REPORT = re.compile(r"S[DAS]\d{8}")
+SITE_PATH = "/senkyo/seiji_s/seijishikin"
 TIMEOUT = httpx.Timeout(120.0, connect=30.0)
 FILE_INTERVAL_SECONDS = 3.0
 
@@ -35,22 +38,33 @@ class UnexpectedResponseError(ValueError):
 
 
 def pdf_names(report: str, page: bytes) -> list[str]:
-    """一覧ページが挙げるPDFの名前。
+    """ページが挙げるPDFの名前。
 
     掲載が終わると取り直せないので、取り漏れを黙って通さない。知らない形のリンクか、
     数の合わない `.pdf` か、続きのページらしいものがあれば止まる。
     """
+    shape = re.compile(rf"(?:\.\.|{SITE_PATH})/contents/{report}/([0-9A-Za-z_ -]+\.pdf)")
     names = []
     for link in re.findall(rb'href="([^"]*contents/[^"]*)"', page):
-        found = re.fullmatch(rf"\.\./contents/{report}/([0-9A-Za-z_-]+\.pdf)", link.decode("ascii", "replace"))
+        found = shape.fullmatch(link.decode("ascii", "replace"))
         if not found:
-            raise UnexpectedResponseError(f"{report} の一覧に、知らない形のリンクがある: {link!r}")
+            raise UnexpectedResponseError(f"{report} のページに、知らない形のリンクがある: {link!r}")
         names.append(found[1])
-    if len(re.findall(rb"\.pdf\b", page, re.IGNORECASE)) != len(names) or re.search(rb"S[A-Z]\d{8}_?\d*\.html", page):
-        raise UnexpectedResponseError(f"{report} の一覧に、拾えていないリンクがある")
+    more = re.search(rb"S[A-Z]\d{8}(?:_?\d*\.html|/[A-Z]{2}/)", page)
+    if len(re.findall(rb"\.pdf\b", page, re.IGNORECASE)) != len(names) or more:
+        raise UnexpectedResponseError(f"{report} のページに、拾えていないリンクがある")
     if not names:
-        raise UnexpectedResponseError(f"{report} の一覧に、PDFへのリンクが無い")
+        raise UnexpectedResponseError(f"{report} のページに、PDFへのリンクが無い")
     return list(dict.fromkeys(names))
+
+
+def sub_pages(report: str, page: bytes) -> list[str]:
+    """定期公表の一覧が挙げる、区分ごとのページ。`SF/000010` の形で返す。"""
+    root = f"{SITE_PATH}/reports/{report}/"
+    found = re.findall(rf'href="{root}([A-Z]{{2}}/[0-9A-Za-z]+)\.html"'.encode(), page)
+    if not found or len(found) != page.count(f"{report}/".encode()) or re.search(rb"\.pdf\b", page, re.IGNORECASE):
+        raise UnexpectedResponseError(f"{report} の一覧に、拾えていないリンクがある")
+    return [name.decode("ascii") for name in dict.fromkeys(found)]
 
 
 def fetch_report(
@@ -59,15 +73,17 @@ def fetch_report(
     client: httpx.Client | None = None,
     interval: float = FILE_INTERVAL_SECONDS,
 ) -> tuple[list[FetchResult], list[str]]:
-    """一覧ページ1つと、そこに載っているPDFを全部、1本ずつ間隔を空けて取る。
+    """一覧ページと、そこから辿れるPDFを全部、1本ずつ間隔を空けて取る。
 
     返すのは、取れた物と、取れなかったPDFの名前。無いPDF(404)とPDFでない応答は飛ばして
     続ける。相手の不調(429、5xx、接続の失敗)では、続けずに例外で止まる。
     """
     if not REPORT.fullmatch(report):
-        raise ValueError(f"受け取らない名前: {report!r}(SDかSAに、公表日の8桁)")
+        raise ValueError(f"受け取らない名前: {report!r}(SD、SA、SSのどれかに、公表日の8桁)")
     owns_client = client is None
-    c = client or httpx.Client(timeout=TIMEOUT, follow_redirects=True)
+    c = client or httpx.Client(
+        timeout=TIMEOUT, follow_redirects=True, transport=httpx.HTTPTransport(retries=3)
+    )
 
     def get(url: str) -> bytes:
         time.sleep(interval)
@@ -75,10 +91,14 @@ def fetch_report(
         resp.raise_for_status()
         return resp.content
 
-    def get_page() -> bytes:
-        page = get(page_url)
-        pdf_names(report, page)  # 形を確かめてから残す
-        return page
+    def page(filename: str, url: str, read: Callable[[str, bytes], list[str]]) -> list[str]:
+        def get_page() -> bytes:
+            body = get(url)
+            read(report, body)  # 形を確かめてから残す
+            return body
+
+        results.append(fetch_to_lake(SOURCE_ID, fetched_on, filename, get_page, url=url))
+        return read(report, results[-1].snapshot.path.read_bytes())
 
     def get_pdf(url: str) -> bytes:
         body = get(url)
@@ -86,12 +106,21 @@ def fetch_report(
             raise UnexpectedResponseError(f"PDFではない応答: {url}")
         return body
 
-    page_url = f"{BASE_URL}/reports/{report}.html"
+    results: list[FetchResult] = []
+    missing: list[str] = []
     try:
-        missing = []
-        results = [fetch_to_lake(SOURCE_ID, fetched_on, f"{report}.html", get_page, url=page_url)]
-        for name in pdf_names(report, results[0].snapshot.path.read_bytes()):
-            url = f"{BASE_URL}/contents/{report}/{name}"
+        if report.startswith("SS"):
+            # ページを全部読んでからPDFを取る。知らない形があれば、大量に取る前に止まる。
+            root = f"{BASE_URL}/reports/{report}/"
+            names = [
+                name
+                for sub in page(f"{report}.html", root, sub_pages)
+                for name in page(f"{report}_{sub.replace('/', '_')}.html", f"{root}{sub}.html", pdf_names)
+            ]
+        else:
+            names = page(f"{report}.html", f"{BASE_URL}/reports/{report}.html", pdf_names)
+        for name in dict.fromkeys(names):
+            url = f"{BASE_URL}/contents/{report}/{quote(name)}"
             try:
                 results.append(
                     fetch_to_lake(SOURCE_ID, fetched_on, f"{report}_{name}", lambda url=url: get_pdf(url), url=url)
@@ -119,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     for report in args.report:
         try:
             results, missing = fetch_report(report, fetched_on)
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, UnexpectedResponseError) as exc:
             print(f"{report}: stopped ({exc}). To go on: {again}", file=sys.stderr)
             return 1
         if missing:
@@ -127,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{report}: missing {', '.join(missing)}. To retry: {again}", file=sys.stderr)
         size = sum(r.snapshot.byte_size for r in results)
         skipped = sum(r.skipped for r in results)
-        print(f"{report}: PDF {sum(r.snapshot.path.suffix == '.pdf' for r in results)}, {size / 1e6:.1f} MB, already had {skipped}", flush=True)
+        pdfs = sum(r.snapshot.path.suffix == ".pdf" for r in results)
+        print(f"{report}: PDF {pdfs}, {size / 1e6:.1f} MB, already had {skipped}", flush=True)
     return 1 if incomplete else 0
 
 
