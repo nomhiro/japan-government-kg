@@ -29,6 +29,14 @@
 # `pipeline.py`に置いているのと同じ作法)。
 set -euo pipefail
 
+# .env を読む。求めを受けて外す名前(JGKG_WITHHELD_NAMES_FILE)をビルドにだけ渡すと、
+# 公開前の検査がそれを知らないまま通してしまう(裁定B128)
+if [ -f .env ]; then
+  set -a
+  . ./.env
+  set +a
+fi
+
 # PYTHONUTF8=1: これを付けずにWindows上で直接実行すると、標準出力の日本語が
 # プラットフォームの既定コードページ(UTF-8でない)で解釈されて文字化けする
 # (serve.sh・build.shと同じ既知の癖)。

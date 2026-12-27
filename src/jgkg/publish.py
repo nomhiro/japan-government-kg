@@ -20,7 +20,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from jgkg import build, sources
+from jgkg import build, payee_names, sources
 from jgkg.serve import TARBALL_NAME
 
 KG_NQ_NAME = "kg.nq"
@@ -92,6 +92,14 @@ def verify_release_assets(release_dir: Path, allow_dirty: bool = False) -> build
             f"kg.nqのsha256(nquads_sha256)がmanifestと一致しない: "
             f"manifest={manifest.nquads_sha256} actual={actual_nquads_sha256}。"
             " 転送・保管中に壊れた疑いがある。壊れた資産を公開してはならない"
+        )
+
+    # 裁定B128: 団体と確かめられない支払先名が残っているリリースは公開しない。
+    # 古いコードで作ったリリースも、ここで止まる
+    if exposed := payee_names.count_exposed(nquads_path):
+        raise ValueError(
+            f"公開しないと決めた支払先名が{exposed}行に残っている(裁定B128)。"
+            " python -m jgkg.payee_names でkg.nqを作り直し、tdb2とmanifestも作り直す"
         )
 
     # team-lead裁定: 配布物とコードを結ぶ手がかり(git_commit)が無い

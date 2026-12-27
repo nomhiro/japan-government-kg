@@ -5,7 +5,7 @@ import pytest
 from rdflib import RDF, Dataset, Literal, URIRef
 from zenken_rows import zenken_row, zipped
 
-from jgkg import lake, pipeline
+from jgkg import lake, payee_names, pipeline
 from jgkg.connectors import egov_law, houjin_bangou
 from jgkg.transform.ministry_succession import SUCCESSION_LAW_ID
 
@@ -1183,6 +1183,38 @@ def test_run_reclassifies_a_nonexistent_recipient_houjin_bangou_and_drops_the_re
     assert {str(o) for o in ds.objects(exp_uri, payee_label_pred)} == {
         "実在しない架空商事株式会社"
     }
+
+
+def test_run_withholds_a_payee_name_that_is_not_known_to_be_an_organization(
+    houjin_with_a_company, tmp_path, capsys,
+):
+    """裁定B128: 法人番号の無い、人名らしい支払先名(作り物)が、出荷するkg.nqに残らないこと。"""
+    _save_rs_snapshot(DAY, {
+        "project_summary": [
+            _rs_row_for("project_summary", {
+                "project_id": "1", "fiscal_year": "2025", "project_name": "テスト事業1",
+                "ministry_name": "厚生労働省",
+            }),
+        ],
+        "budget_summary": [],
+        "policy_measure_laws_and_regulations": [],
+        "payee_payment_information": [
+            _rs_row_for("payee_payment_information", {
+                "project_id": "1", "recipient_name": "見本　太郎",
+                "recipient_houjin_bangou": "9999999999999", "expenditure_amount": "300",
+                "recipient_other_flag": "FALSE",
+            }),
+        ],
+    })
+    pipeline.run(
+        {"houjin-bangou": DAY, "rs-system": DAY}, tmp_path / "out",
+        include_all_corporations=True,
+    )
+    text = (tmp_path / "out" / "kg.nq").read_text(encoding="utf-8")
+    assert "太郎" not in text
+    assert payee_names.WITHHELD in text
+    assert '"300"' in text
+    assert "太郎" not in capsys.readouterr().out
 
 
 # =============================================================================

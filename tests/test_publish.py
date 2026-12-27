@@ -57,6 +57,20 @@ def _make_release_dir(tmp_path, name="2026-08-01", nquads_text=None, sources_map
 # =============================================================================
 
 
+def test_verify_release_assets_rejects_a_release_that_still_has_withheld_names(tmp_path):
+    """裁定B128: 団体と確かめられない支払先名(作り物)が残る版は公開できないこと。"""
+    base = "https://jgkg.norr-tech.com"
+    s, g = f"<{base}/id/budget/2025/1/1>", f"<{base}/graph/rs-system/2026-08-01>"
+    text = (
+        f"{s} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <{base}/def/budget#Expenditure> {g} .\n"
+        f'{s} <http://www.w3.org/2004/02/skos/core#prefLabel> "見本太郎"@ja {g} .\n'
+    )
+    release_dir, _m = _make_release_dir(tmp_path, nquads_text=text)
+    with pytest.raises(ValueError, match="B128") as e:
+        publish.verify_release_assets(release_dir)
+    assert "太郎" not in str(e.value)
+
+
 def test_verify_release_assets_passes_for_a_genuine_release(tmp_path):
     """壊れていない release_dir は例外なく通ること(壊し確認の陽性対照)。"""
     release_dir, m = _make_release_dir(tmp_path)
