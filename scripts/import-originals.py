@@ -5,7 +5,7 @@
 `ledger/<時刻>.jsonl` に書く。元のファイルは変えない。
 
 **氏名の入りうる種類は断る。** 個人情報の利用目的を公表する前に置いてよいのは
-`ALLOWED` の源だけで、RSは氏名の見つからなかった6種に限る。
+`ALLOWED` の源だけで、RSは氏名の見つからなかった5種に限る。
 
 使い方:
   uv run --with azure-storage-blob --with azure-identity \\
@@ -22,7 +22,8 @@ import sys
 from pathlib import Path
 
 ALLOWED = ("egov-law", "egov-law-data", "houjin-bangou", "rs-system")
-RS_WITHOUT_NAMES = ("1-3", "1-4", "1-5", "2-1", "2-2", "6-1")
+# 6-1(備考)は自由記述で、2025年度の分に担当者の氏名とみられる記載が1か所あった。
+RS_WITHOUT_NAMES = ("1-3", "1-4", "1-5", "2-1", "2-2")
 UNKNOWN = "不明"
 
 

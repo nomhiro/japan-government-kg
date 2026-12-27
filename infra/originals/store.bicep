@@ -26,8 +26,8 @@ resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
   name: 'default'
   properties: {
     isVersioningEnabled: true
-    // 誤って消したときに戻せる期間。氏名を消す求めに応えるときは、
-    // この期間が過ぎるまで完全には消えない。
+    // 旧い版を消した後に、戻せる期間。下の `expireOldVersions` と合わせて、
+    // 消した物は約1か月で完全に消える。
     deleteRetentionPolicy: {
       enabled: true
       days: 30
@@ -37,6 +37,38 @@ resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
       days: 30
     }
   }
+}
+
+// **これが無いと、消した物が期限なく残る。** 版の保存が有効だと、削除は
+// 「いまの版」を「旧い版」に変えるだけで、旧い版には復元期間の期限が
+// 掛からない。氏名を消す求めに応えられなくなる。
+resource expireOldVersions 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
+  parent: account
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'expire-old-versions'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: {
+              blobTypes: ['blockBlob']
+            }
+            actions: {
+              version: {
+                delete: {
+                  daysAfterCreationGreaterThan: 1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+  dependsOn: [blobs]
 }
 
 // raw: 原本(名前は中身のsha256)。ledger: 台帳(1回の実行が1ファイル)。
@@ -69,7 +101,7 @@ resource lock 'Microsoft.Authorization/locks@2020-05-01' = {
     level: 'CanNotDelete'
     notes: '原本は取り直せない。消すときは、写しがあることを確かめてから外す。'
   }
-  dependsOn: [containers, operator, budget]
+  dependsOn: [containers, operator, budget, expireOldVersions]
 }
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {

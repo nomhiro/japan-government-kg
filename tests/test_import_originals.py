@@ -32,7 +32,6 @@ def test_rs_files_that_may_hold_names_are_refused():
         "related_projects",
         "budget_summary",
         "budget_detail",
-        "remark",
     }
 
 
