@@ -305,6 +305,13 @@
             "title": "Id Path",
             "type": "string"
           },
+          "incoming_totals": {
+            "items": {
+              "$ref": "#/components/schemas/IncomingTotal"
+            },
+            "title": "Incoming Totals",
+            "type": "array"
+          },
           "label": {
             "anyOf": [
               {
@@ -347,6 +354,7 @@
           "attributes",
           "relationships",
           "graphs",
+          "incoming_totals",
           "relationships_limit",
           "relationships_truncated"
         ],
@@ -466,6 +474,31 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IncomingTotal": {
+        "additionalProperties": false,
+        "description": "入ってくる関係の本当の件数。述語と相手の型の組ごとに1件(裁定B121)。",
+        "properties": {
+          "predicate": {
+            "title": "Predicate",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "type",
+          "total"
+        ],
+        "title": "IncomingTotal",
         "type": "object"
       },
       "MinistryBudget": {
@@ -1322,13 +1355,13 @@
             }
           },
           {
-            "description": "関係一覧の既定50・最大200。超過は422で拒否する",
+            "description": "入ってくる関係の件数。既定50・最大200。超過は422で拒否する",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "description": "関係一覧の既定50・最大200。超過は422で拒否する",
+              "description": "入ってくる関係の件数。既定50・最大200。超過は422で拒否する",
               "maximum": 200,
               "minimum": 1,
               "title": "Limit",

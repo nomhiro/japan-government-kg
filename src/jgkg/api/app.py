@@ -243,7 +243,7 @@ def create_app(
             ENTITY_RELATIONSHIPS_DEFAULT_LIMIT,
             ge=1,
             le=ENTITY_RELATIONSHIPS_MAX_LIMIT,
-            description=f"関係一覧の既定{ENTITY_RELATIONSHIPS_DEFAULT_LIMIT}・"
+            description=f"入ってくる関係の件数。既定{ENTITY_RELATIONSHIPS_DEFAULT_LIMIT}・"
             f"最大{ENTITY_RELATIONSHIPS_MAX_LIMIT}。超過は422で拒否する",
         ),
     ) -> EntityDetailResponse:

@@ -304,6 +304,8 @@ export interface components {
             id: string;
             /** Id Path */
             id_path: string;
+            /** Incoming Totals */
+            incoming_totals: components["schemas"]["IncomingTotal"][];
             /** Label */
             label: string | null;
             /** Relationships */
@@ -370,6 +372,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * IncomingTotal
+         * @description 入ってくる関係の本当の件数。述語と相手の型の組ごとに1件(裁定B121)。
+         */
+        IncomingTotal: {
+            /** Predicate */
+            predicate: string;
+            /** Total */
+            total: number;
+            /** Type */
+            type: string;
         };
         /**
          * MinistryBudget
@@ -804,7 +818,7 @@ export interface operations {
     entity_detail_entity__entity_id__get: {
         parameters: {
             query?: {
-                /** @description 関係一覧の既定50・最大200。超過は422で拒否する */
+                /** @description 入ってくる関係の件数。既定50・最大200。超過は422で拒否する */
                 limit?: number;
             };
             header?: never;

@@ -22,6 +22,7 @@ from jgkg.api.models import (
     EntityDetailResponse,
     EntityRef,
     GraphEdge,
+    IncomingTotal,
     NeighborhoodResponse,
     PathResponse,
     Provenance,
@@ -452,30 +453,73 @@ ORDER BY ?p ?o ?g
 """
 
 
-def _build_relationship_edges_query(base_uri: str, entity_iri: str, fetch_limit: int) -> str:
-    # **両方向を1つのUNIONクエリにまとめ、1つのLIMITで結果全体を絞る。**
-    # outgoing/incomingを別クエリにして個別にLIMITすると、片方に上限を
-    # 付け忘れるという「部分適用」(このプロジェクトの再発欠陥3)の型を
-    # 作り込みやすい——1本のクエリ・1つのLIMITにすることで構造的に防ぐ
+def _edge_pattern(entity_iri: str, direction: str) -> str:
+    """関係1本のパターン。一覧と件数の2つのクエリが、同じ条件で数えるために共有する。"""
+    triple = (
+        f"GRAPH ?g {{ {entity_iri} ?p ?other }}\n  FILTER(!isLiteral(?other))"
+        if direction == "outgoing"
+        else f"GRAPH ?g {{ ?other ?p {entity_iri} }}"
+    )
     excluded = " , ".join(f"<{p}>" for p in sorted(_TYPE_AND_LABEL_PREDICATES))
-    return _prefixes(base_uri) + f"""
-SELECT ?direction ?p ?other ?g ?source ?fetchedOn ?license WHERE {{
-  {{
-    GRAPH ?g {{ {entity_iri} ?p ?other }}
-    FILTER(!isLiteral(?other))
-    BIND("outgoing" AS ?direction)
-  }} UNION {{
-    GRAPH ?g {{ ?other ?p {entity_iri} }}
-    BIND("incoming" AS ?direction)
-  }}
+    return f"""{triple}
   FILTER(?p NOT IN ({excluded}))
   ?g prov:wasDerivedFrom ?source ;
      prov:generatedAtTime ?fetchedOn ;
-     dcterms:rights ?license .
+     dcterms:rights ?license ."""
+
+
+def _build_relationship_edges_query(
+    base_uri: str, entity_iri: str, direction: str, fetch_limit: int
+) -> str:
+    """関係を1方向だけ引く。**向きごとに別の上限を掛ける**(裁定B121)。
+
+    以前は両方向を1本のUNIONにまとめ、1つのLIMITで切っていた。
+    "incoming" が "outgoing" より前に並ぶので、入ってくる関係が上限に
+    達すると、所管府省や根拠法令が1件も返らず、画面が「記録されていません」
+    と事実と違うことを書いた。`fetch_limit`は必須の引数にし、片方だけ
+    上限を付け忘れることを防ぐ。
+    """
+    return _prefixes(base_uri) + f"""
+SELECT ("{direction}" AS ?direction) ?p ?other ?g ?source ?fetchedOn ?license WHERE {{
+  {_edge_pattern(entity_iri, direction)}
 }}
-ORDER BY ?direction ?p ?other
+ORDER BY ?p ?other ?g
 LIMIT {fetch_limit}
 """
+
+
+def _build_incoming_totals_query(base_uri: str, entity_iri: str) -> str:
+    """入ってくる関係の件数を、述語と相手の型の組ごとに数える(裁定B121)。
+
+    相手が複数の型を持つと、型ごとに数えたときに重複する。関係1本ごとに
+    型をまとめてから数え、どの型の下に置くかは`_most_specific_type`に任せる
+    (`relationships`の分け方と同じ規則にするため)。
+    """
+    return _prefixes(base_uri) + f"""
+SELECT ?p ?types (COUNT(*) AS ?n) WHERE {{
+  SELECT ?p ?other ?g (GROUP_CONCAT(DISTINCT STR(?t); separator=" ") AS ?types) WHERE {{
+    {_edge_pattern(entity_iri, "incoming")}
+    OPTIONAL {{ ?other a ?t }}
+  }}
+  GROUP BY ?p ?other ?g
+}}
+GROUP BY ?p ?types
+"""
+
+
+def _incoming_totals(client: KGClient, base_uri: str, entity_iri: str) -> list[IncomingTotal]:
+    counts: dict[tuple[str, str], int] = {}
+    for row in client.query(_build_incoming_totals_query(base_uri, entity_iri)):
+        predicate = _value(row, "p")
+        if predicate is None:  # 1件も無いとき、集計は空の1行を返しうる
+            continue
+        types = [_local_name(t) for t in (_value(row, "types") or "").split()]
+        key = (_local_name(predicate), _most_specific_type(types))
+        counts[key] = counts.get(key, 0) + int(_value(row, "n") or 0)
+    return [
+        IncomingTotal(predicate=predicate, type=type_name, total=total)
+        for (predicate, type_name), total in sorted(counts.items())
+    ]
 
 
 def _build_related_labels_query(base_uri: str, uris: Iterable[str]) -> str:
@@ -560,10 +604,21 @@ def get_entity_detail(
         if graph and graph not in attr_value.graphs:
             attr_value.graphs.append(graph)
 
-    fetch_limit = limit + 1
-    edge_rows = client.query(_build_relationship_edges_query(base_uri, entity_iri, fetch_limit))
-    truncated = len(edge_rows) > limit
-    kept_edges = edge_rows[:limit]
+    # **`limit`は入ってくる関係にだけ効く(裁定B121)。** 出ていく関係は
+    # そのエンティティ自身の記述で、公開中のKGでは最大15本しか無い。
+    # それでも無制限にはせず、APIの最大件数で止める。
+    outgoing_rows = client.query(
+        _build_relationship_edges_query(
+            base_uri, entity_iri, "outgoing", ENTITY_RELATIONSHIPS_MAX_LIMIT + 1
+        )
+    )
+    incoming_rows = client.query(
+        _build_relationship_edges_query(base_uri, entity_iri, "incoming", limit + 1)
+    )
+    truncated = (
+        len(incoming_rows) > limit or len(outgoing_rows) > ENTITY_RELATIONSHIPS_MAX_LIMIT
+    )
+    kept_edges = outgoing_rows[:ENTITY_RELATIONSHIPS_MAX_LIMIT] + incoming_rows[:limit]
 
     related_uris = {_value(r, "other") for r in kept_edges if _value(r, "other")}
     related_refs = _hydrate_entity_refs(client, base_uri, related_uris)
@@ -626,6 +681,7 @@ def get_entity_detail(
         attributes=attributes,
         relationships=relationships,
         graphs=graphs,
+        incoming_totals=_incoming_totals(client, base_uri, entity_iri),
         relationships_limit=limit,
         relationships_truncated=truncated,
     )

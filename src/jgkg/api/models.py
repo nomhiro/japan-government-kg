@@ -175,6 +175,16 @@ class Provenance(_Envelope):
     available: bool = True
 
 
+class IncomingTotal(_Envelope):
+    """入ってくる関係の本当の件数。述語と相手の型の組ごとに1件(裁定B121)。"""
+
+    predicate: str
+    #: `EntityDetailResponse.relationships`のキーと同じ規則で決めた型
+    type: str
+    #: 上限で切る前の件数
+    total: int
+
+
 class Relationship(_Envelope):
     """エンティティ詳細の関係1件。"""
 
@@ -365,7 +375,12 @@ class EntityDetailResponse(_Envelope):
     #: 保証する**(消費者はキーの不在を扱わなくてよい)——
     #: 保証はテストで縛る(`tests/test_api_entity.py`)。
     graphs: dict[str, Provenance]
-    #: 実際に採用された上限
+    #: **入ってくる関係の、上限で切る前の件数**(裁定B121)。`relationships`に
+    #: 無い組がここにあれば「まだ取得していない」、ここにも無ければ「0件」。
+    #: 消費者はこの2つを混ぜて「記録されていません」と書いてはならない
+    incoming_totals: list[IncomingTotal]
+    #: 実際に採用された上限。**入ってくる関係にだけ効く**(裁定B121)。
+    #: 出ていく関係(所管府省・根拠法令など)は、この上限では切らない
     relationships_limit: int
     #: **黙って切らない**(SearchResponse.truncatedと同じ理由)
     relationships_truncated: bool
