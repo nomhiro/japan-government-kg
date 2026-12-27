@@ -29,6 +29,7 @@ export type Route =
   | { name: "path"; from?: string; to?: string }
   | { name: "chat" }
   | { name: "data" }
+  | { name: "privacy" }
   | { name: "notFound"; hash: string };
 
 function parseQuery(qs: string): Record<string, string> {
@@ -88,6 +89,9 @@ export function parseHash(hash: string): Route {
   if (segments[0] === "data") {
     return { name: "data" };
   }
+  if (segments[0] === "privacy") {
+    return { name: "privacy" };
+  }
   // **知らないハッシュは検索に落とさない。** 黙ってトップに戻すと、
   // 打ち間違いや古いリンクが「何も無かった」ように見える(旧実装の挙動)。
   return { name: "notFound", hash };
@@ -109,6 +113,8 @@ export function routeToHash(route: Route): string {
       return "#/chat";
     case "data":
       return "#/data";
+    case "privacy":
+      return "#/privacy";
     case "notFound":
       return route.hash;
   }

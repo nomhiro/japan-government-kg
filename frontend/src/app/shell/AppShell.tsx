@@ -165,6 +165,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             <a className="jg-sm" href={REPO_URL} target="_blank" rel="noopener noreferrer">
               ソースコード(GitHub)
             </a>
+            <a className="jg-sm" href={routeToHash({ name: "privacy" })} onClick={(e) => { e.preventDefault(); navigate({ name: "privacy" }); }}>
+              個人情報の扱い
+            </a>
           </div>
         </div>
       </footer>
