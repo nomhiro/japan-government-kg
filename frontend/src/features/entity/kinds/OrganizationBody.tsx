@@ -2,7 +2,14 @@
 import type { JSX } from "react";
 import type { EntityDetailResponse } from "../../../api/client";
 import { Section, Stat } from "../../../components/ui";
-import { firstAttributeValue, omitRelationshipTypes, relationshipsOfType } from "../entity-model";
+import {
+  countLabel,
+  emptyLabelFor,
+  firstAttributeValue,
+  incomingTotal,
+  omitRelationshipTypes,
+  relationshipsOfType,
+} from "../entity-model";
 import { Relationships } from "../Relationships";
 
 export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): JSX.Element {
@@ -12,6 +19,7 @@ export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): 
   const location = [prefecture?.value, city?.value].filter((s) => !!s).join("");
 
   const receipts = relationshipsOfType(entity, "Expenditure", { predicate: "recipient", direction: "incoming" });
+  const receiptTotal = incomingTotal(entity, "Expenditure", "recipient");
   const rest = omitRelationshipTypes(entity.relationships, ["Expenditure"]);
 
   return (
@@ -21,8 +29,11 @@ export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): 
         <Stat label="所在地" value={location || "—"} />
       </div>
 
-      <Section title="受けた支出" eyebrow={`${receipts.length}件`}>
-        <Relationships relationships={{ Expenditure: receipts }} emptyLabel="支出を受けた記録はありません。" />
+      <Section title="受けた支出" eyebrow={countLabel(receipts.length, receiptTotal)}>
+        <Relationships
+          relationships={{ Expenditure: receipts }}
+          emptyLabel={emptyLabelFor(receiptTotal, "支出を受けた記録はありません。")}
+        />
       </Section>
 
       {Object.keys(rest).length > 0 ? (

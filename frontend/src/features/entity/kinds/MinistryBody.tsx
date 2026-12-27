@@ -4,21 +4,37 @@ import type { JSX } from "react";
 import type { EntityDetailResponse } from "../../../api/client";
 import { Section } from "../../../components/ui";
 import { navigate, routeToHash } from "../../../router";
-import { displayLabel, omitRelationshipTypes, relationshipsOfType } from "../entity-model";
+import {
+  countLabel,
+  displayLabel,
+  emptyLabelFor,
+  incomingTotal,
+  omitRelationshipTypes,
+  relationshipsOfType,
+} from "../entity-model";
 import { Relationships } from "../Relationships";
+
+// 後継になり得る型。APIは最も具体的な型で返すので、府省なら`Ministry`になる。
+const SUCCESSOR_TYPES = ["Ministry", "GovernmentOrgan", "AbolishedGovernmentOrgan"] as const;
 
 export function MinistryBody({ entity }: { entity: EntityDetailResponse }): JSX.Element {
   const budgetProjects = relationshipsOfType(entity, "BudgetProject", {
     predicate: "ministry",
     direction: "incoming",
   });
+  const budgetProjectTotal = incomingTotal(entity, "BudgetProject", "ministry");
   const isAbolished = entity.type === "AbolishedGovernmentOrgan";
   const successors = isAbolished
-    ? relationshipsOfType(entity, "GovernmentOrgan", { predicate: "succeededBy", direction: "outgoing" })
+    ? SUCCESSOR_TYPES.flatMap((t) => relationshipsOfType(entity, t, { predicate: "succeededBy", direction: "outgoing" }))
     : [];
 
-  const consumed = ["BudgetProject", ...(successors.length > 0 ? ["GovernmentOrgan"] : [])];
-  const rest = omitRelationshipTypes(entity.relationships, consumed);
+  // 後継の節に出した関係だけを除く。型ごと除くと、同じ型の別の関係まで消える。
+  const shownAsSuccessor = new Set(successors);
+  const rest = Object.fromEntries(
+    Object.entries(omitRelationshipTypes(entity.relationships, ["BudgetProject"]))
+      .map(([t, rs]) => [t, rs.filter((r) => !shownAsSuccessor.has(r))] as const)
+      .filter(([, rs]) => rs.length > 0),
+  );
 
   return (
     <div className="jg-stack jg-stack--7">
@@ -46,10 +62,10 @@ export function MinistryBody({ entity }: { entity: EntityDetailResponse }): JSX.
         </Section>
       ) : null}
 
-      <Section title="所管する予算事業" eyebrow={`${budgetProjects.length}件`}>
+      <Section title="所管する予算事業" eyebrow={countLabel(budgetProjects.length, budgetProjectTotal)}>
         <Relationships
           relationships={{ BudgetProject: budgetProjects }}
-          emptyLabel="所管する予算事業は記録されていません。"
+          emptyLabel={emptyLabelFor(budgetProjectTotal, "所管する予算事業は記録されていません。")}
         />
       </Section>
 

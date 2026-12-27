@@ -15,11 +15,12 @@ import { useApiQuery } from "../../api/useApiQuery";
 import { pageTitle, useDocumentTitle } from "../../app/document-title";
 import { useRoute } from "../../app/useRoute";
 import { Band, Caveat, ErrorBox, Loading, Truncation } from "../../components/ui";
+import { predicateLabel, typeLabel } from "../../labels";
 import { GraphView } from "../graph/GraphView";
 import { navigate, parseGraphParams, replaceGraphParams, routeToHash, type GraphParams } from "../../router";
 import { EntityHeader } from "./EntityHeader";
 import { FactsPanel } from "./FactsPanel";
-import { breadcrumbMinistryRef, graphCaveatText, kindOf } from "./entity-model";
+import { breadcrumbMinistryRef, countLabel, graphCaveatText, kindOf, unfetchedIncoming } from "./entity-model";
 import { ExpenditureBody } from "./kinds/ExpenditureBody";
 import { GenericBody } from "./kinds/GenericBody";
 import { LawBody } from "./kinds/LawBody";
@@ -96,6 +97,8 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
   const graphParams: GraphParams = parseGraphParams(location.hash);
   const canLoadMore = entity.relationships_truncated && (limit === undefined || limit < ENTITY_RELATIONSHIPS_LIMIT.max);
 
+  const unfetched = unfetchedIncoming(entity);
+
   let body: JSX.Element;
   switch (kind) {
     case "ministry":
@@ -143,7 +146,7 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
       <Band full>
         <div className="jg-grid jg-grid--sidebar entity-layout">
           <div className="jg-stack jg-stack--7 entity-main">
-            <Truncation truncated={entity.relationships_truncated} limit={entity.relationships_limit} what="関係">
+            <Truncation truncated={entity.relationships_truncated} limit={entity.relationships_limit} what="この相手に向かう関係">
               {canLoadMore ? (
                 <button
                   type="button"
@@ -154,6 +157,15 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
                 </button>
               ) : null}
             </Truncation>
+            {unfetched.length > 0 ? (
+              <ul className="jg-sm jg-stack jg-stack--1" aria-label="まだ全部は取得していない関係">
+                {unfetched.map((t) => (
+                  <li key={`${t.predicate}-${t.type}`}>
+                    {typeLabel(t.type)}({predicateLabel(t.predicate)}): {countLabel(t.shown, t.total)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             {body}
           </div>
