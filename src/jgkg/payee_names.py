@@ -253,6 +253,8 @@ _BUSINESS = re.compile(
     r"(?:建設|工業|組|設計|電気|電設|道路|土木|興業|技研|商事|開発|工務店|造園|建築|重工|製作所|製鋼|鉄工"
     r"|産業|興産|設備|測量|地質|コンサル\w*|エンジ\w*|総研|技術|通信|航業|印刷|林業|運輸|倉庫|海運|物産)$"
 )
+# 姓らしい2字に、個人でも営む業種が付いた形。会社とは確かめられない
+_SMALL_TRADE = re.compile(rf"(?!日本|全国|国際)[{_KANJI}]{{2}}(?:設計|林業|木材|造園|農園|商店|写真)")
 _PHRASE = re.compile(
     r".+の(?:構築|推進|強化|開催|育成|手配|修繕|実施|作成|検討|分析|設置|更新|改修|提供|確保|促進|整備|運営)"
     r"|.*[のをにる].{4,}(?:業務|調査|事業|経費|整備|事項|プログラム)"
@@ -388,11 +390,21 @@ def _members_are_safe(text: str, municipalities: frozenset[str]) -> bool:
     業種の語が無いもの、ひらがなの混じるもの、空白のあるラテン文字は伏せる側に倒す。
     """
     body = re.sub(
-        r"(?:特定|業務|異工種|設計|建設|工事)*(?:共同)?(?:企業|提案|研究|事業)?体$|グループ$|協議会$", "", text
+        r"(?:(?:特定|業務|異工種|設計|建設|工事)*共同(?:企業)?体|共同(?:提案|研究|事業)体"
+        r"|(?:企業|提案|研究|事業|共同)体|グループ|協議会)$",
+        "",
+        text,
     )
     members = [m.strip() for m in re.split(r"[・&、,/()\-]", body) if m.strip()]
+    if any(_SMALL_TRADE.fullmatch(m) for m in members):
+        return False
     if len(members) == 1 and not re.search("[・&、,/( ]", body):
         return True
+    # 「見本・作例協議会」。姓だけを並べた集まりは、会社の共同体と違って個人かもしれない
+    if re.search("(?:グループ|協議会)$", text) and all(
+        re.fullmatch(rf"[{_KANJI}]{{2,3}}", m) and _explain(m, municipalities) is None for m in members
+    ):
+        return False
     for member in members:
         joined = member.replace(" ", "")
         if re.match("日本|全国|国際", joined) and len(joined) >= 4:

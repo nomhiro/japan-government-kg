@@ -238,9 +238,15 @@ else
 fi
 phase_done "鮮度監視"
 
+if [ -n "$FROM_RELEASE" ]; then
+# 作り直しはスキーマを変えない。コミット済みの生成物(Linuxで生成)で検証する。
+# Windowsで生成し直すと並び順だけが変わり、git_dirty が true になる(裁定B100)
+echo "== スキーマ生成は飛ばす(コミット済みの生成物を使う) =="
+else
 echo "== スキーマ生成 =="
 ./scripts/generate-schema.sh
 phase_done "スキーマ生成"
+fi
 
 if [ -n "$FROM_RELEASE" ]; then
 echo "== 公開済みの版から作り直す(名前を外し、検証する) =="
