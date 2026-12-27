@@ -167,6 +167,13 @@ def test_served_files_excludes_the_cloudflare_headers_file(tmp_path):
     assert (tmp_path / "_headers").is_file(), "前提: _headersファイル自体は実在する"
 
 
+def test_served_files_excludes_the_static_web_apps_config(tmp_path):
+    """Static Web Apps は設定ファイル自身を配信しない(実測で404。裁定B127)。"""
+    path = site.write_swa_config(site.build(GENERATED, tmp_path), tmp_path)
+    assert path.is_file()
+    assert "/staticwebapp.config.json" not in site_verify.served_files(tmp_path)
+
+
 def test_served_files_covers_every_module_alias_and_canonical_file(tmp_path):
     _full_build(tmp_path)
     served = site_verify.served_files(tmp_path)

@@ -4,6 +4,7 @@
 要求されるパスは生成物から導出する(ハードコードしない)。モジュールを増やしたときに
 検査対象から黙って抜け落ちる、という型がこのプロジェクトで3回起きているため。
 """
+import json
 import re
 from pathlib import Path
 
@@ -416,3 +417,52 @@ def test_sync_app_does_not_touch_the_def_directory_or_other_site_files(tmp_path)
     assert after_def == before_def
     assert (out_dir / "sitemap.txt").read_bytes() == before_sitemap
     assert (out_dir / "_headers").read_bytes() == before_headers
+
+
+# =============================================================================
+# 裁定B127: Azure Static Web Apps の配信設定
+# =============================================================================
+
+
+def test_swa_config_sends_every_alias_to_a_file_with_a_turtle_extension(tmp_path):
+    """拡張子の無いパスは、実在する`.ttl`へ読み替えられること。
+
+    Static Web Apps は、拡張子の無いファイルを`application/octet-stream`で返し、
+    routes に書いた`Content-Type`は効かない(実測 2026-12-27)。型は拡張子でしか
+    付けられない。
+    """
+    made = site.build(GENERATED, tmp_path)
+    config = site.build_swa_config(made)
+    routes = {r["route"]: r for r in config["routes"]}
+    for module in site.module_names(GENERATED):
+        target = routes[f"/def/{module}"]["rewrite"]
+        assert (tmp_path / target.lstrip("/")).read_bytes() == (
+            tmp_path / "def" / module
+        ).read_bytes()
+    assert config["mimeTypes"][".ttl"] == "text/turtle; charset=utf-8"
+
+
+def test_swa_config_covers_exactly_the_paths_that_were_made(tmp_path):
+    """欠けたパスが、読み替えで見つかったように見えないこと(要修正1と同じ考え方)。"""
+    made = site.build(GENERATED, tmp_path)
+    routes = [r["route"] for r in site.build_swa_config(made)["routes"]]
+    assert {r for r in routes if r.startswith("/def/")} == site.built_def_paths(tmp_path)
+    assert not [r for r in routes if r.startswith("/def/") and "*" in r]
+
+
+def test_swa_config_never_answers_an_unknown_path_with_the_app(tmp_path):
+    """未知のパスに200でアプリを返さないこと(裁定B113)。"""
+    config = site.build_swa_config({"/def/core", "/def/core.owl.ttl"})
+    assert "navigationFallback" not in config
+    assert config["responseOverrides"]["404"] == {"rewrite": "/404.html", "statusCode": 404}
+
+
+def test_write_swa_config_stays_under_the_size_limit_and_uses_lf(tmp_path):
+    """上限は20KB(Microsoftの文書)。超えると配備が通らない。"""
+    made = site.build(GENERATED, tmp_path)
+    path = site.write_swa_config(made, tmp_path)
+    assert path == tmp_path / "staticwebapp.config.json"
+    body = path.read_bytes()
+    assert b"\r\n" not in body
+    assert len(body) < 20_000
+    assert json.loads(body) == site.build_swa_config(made)

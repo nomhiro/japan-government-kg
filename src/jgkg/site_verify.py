@@ -58,7 +58,10 @@ NAMESPACE = "https://jgkg.norr-tech.com"
 # ファイルを配信時の設定として消費するだけで、そのパス自体をコンテンツとして
 # 配信しない。`site/`を再帰的に走査してURLを導出するとき、これらは対象から
 # 除く(誤って`/_headers`というパスをコンテンツとして取得しにいかない)。
-_RESERVED_ROOT_FILES = frozenset({"_headers", "_redirects", "_routes.json"})
+# `staticwebapp.config.json`は、Azure Static Web Apps の設定で、同じ扱いである。
+_RESERVED_ROOT_FILES = frozenset(
+    {"_headers", "_redirects", "_routes.json", "staticwebapp.config.json"}
+)
 
 #: 未知パス用の404ページ(裁定B113)。Cloudflare Pages はこの名前のファイルが
 #: あれば、ファイルに一致しない要求に**404で**これを返す。
