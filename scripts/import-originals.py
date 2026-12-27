@@ -65,7 +65,12 @@ def plan(lake: Path) -> tuple[list[dict], list[str]]:
     """置く物の台帳の行と、断った物の名前。レイクの形は `<源>/<取得日>/<ファイル>`。"""
     rows, refused = [], []
     for path in sorted(lake.rglob("*")):
-        if not path.is_file() or path.name.endswith(".meta.json"):
+        if not path.is_file():
+            continue
+        if path.name.endswith(".meta.json"):
+            body = path.with_name(path.name.removesuffix(".meta.json"))
+            if not body.exists():
+                refused.append("/".join(body.relative_to(lake).parts))
             continue
         parts = path.relative_to(lake).parts
         if len(parts) != 3 or parts[0] not in ALLOWED:

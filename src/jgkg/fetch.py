@@ -62,6 +62,16 @@ def _reject_egov_law_data_via_source(
     )
 
 
+def _reject_political_funds_via_source(
+    fetched_on: object, year: object, url: object, rs_groups: object
+) -> object:
+    """公表日ごとの一覧を指定して取る源なので、専用の道具へ案内する(裁定B134)。"""
+    raise ValueError(
+        "political-funds-reportsは公表日ごとに取る。--source ではなく "
+        "uv run python -m jgkg.connectors.political_funds SD20240229 のように使うこと"
+    )
+
+
 # 取得対象の源とその関数を1箇所に集約する(dictから導出。個々の`if`分岐に
 # ちりばめない)。source_idがここに無ければ「登録済みだがfetch未対応」を
 # 意味する(_reject_if_not_fetchable が local_path で先に弾かないかぎり、
@@ -70,6 +80,7 @@ def _reject_egov_law_data_via_source(
 DISPATCH: dict[str, Callable[..., object]] = {
     "egov-law": lambda fetched_on, year, url, rs_groups: egov_law.fetch(fetched_on),
     "egov-law-data": _reject_egov_law_data_via_source,
+    "political-funds-reports": _reject_political_funds_via_source,
     "houjin-bangou": lambda fetched_on, year, url, rs_groups: houjin_bangou.fetch(
         url, fetched_on
     ),

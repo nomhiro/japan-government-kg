@@ -82,6 +82,18 @@ def test_a_file_without_its_record_is_refused(tmp_path):
     assert mod.plan(tmp_path) == ([], ["egov-law/2026-01-02/laws.jsonl"])
 
 
+def test_a_record_without_its_file_is_reported(tmp_path):
+    _put(tmp_path, "egov-law", "laws.jsonl")
+    (tmp_path / "egov-law/2026-01-02/laws.jsonl").unlink()
+    assert mod.plan(tmp_path) == ([], ["egov-law/2026-01-02/laws.jsonl"])
+
+
+def test_the_url_in_the_record_reaches_the_ledger(tmp_path):
+    _put(tmp_path, "political-funds-reports", "a.pdf", url="https://example.test/a.pdf")
+    [row] = mod.plan(tmp_path)[0]
+    assert row["requested_url"] == "https://example.test/a.pdf"
+
+
 def test_a_file_at_another_depth_is_reported(tmp_path):
     _put(tmp_path, "egov-law", "laws.jsonl")
     deep = tmp_path / "egov-law/2026-01-02/sub/x"
