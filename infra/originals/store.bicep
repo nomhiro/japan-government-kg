@@ -8,7 +8,8 @@ resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   location: location
   kind: 'StorageV2'
   sku: {
-    name: 'Standard_LRS'
+    // 東日本と西日本の2か所に置く(裁定B126)。消した操作も西日本へ伝わる。
+    name: 'Standard_GRS'
   }
   properties: {
     accessTier: 'Hot'

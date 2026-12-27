@@ -6024,8 +6024,7 @@ controllerが `docs/deploy-aca.md` の手順に沿って実配備した。
 
 ### 認証は controller が扱っていない
 
-**`az login` は実行していない。** 既にログイン済みのセッション
-(`nomhiro1204@gmail.com` / サブスクリプション `shirokuma`)を使った。
+**`az login` は実行していない。** 既にログイン済みのセッションを使った。
 `az acr login` も既存セッション経由で、**パスワードやトークンを
 1回も入力していない。**
 
@@ -6084,7 +6083,7 @@ HTTPリクエストでレプリカを起こしたら通った。
 
 ```
 InvalidEnvironmentId: EnvironmentId
-'C:/Program Files/Git/subscriptions/f80766c9-.../managedEnvironments/cae-jgkg'
+'C:/Program Files/Git/subscriptions/<subscription-id>/managedEnvironments/cae-jgkg'
 is invalid.
 ```
 
@@ -6341,7 +6340,6 @@ UIに置かない」**である。今回の依頼はUIへの投資に見える�
 | エンドポイント | `https://aif-jgkg.cognitiveservices.azure.com/` |
 | 配備モデル | **`gpt-5.6-luna`**(2026-07-09・GlobalStandard・容量100) |
 | 認証 | **ユーザー割り当てマネージドID**(`id-jgkg-acrpull`)に `Cognitive Services OpenAI User` を付与済み。**キーは一切使わない** |
-| clientId | `d1fa2256-34a4-4682-ab91-3428d025dafe` |
 | 応答確認 | 200。「政府知識網」を返した |
 
 **別プロジェクトのFoundryに相乗りしなかった理由**: 公開財のプロジェクトを
@@ -9039,3 +9037,21 @@ APIのまま（裁定B121）、検査は合格していた。
   として載っている人の氏名だけで、ほかの人の氏名が無いことまでは示さない。
 - まだ無いもの: 別の会社への写し、毎日の取得、書く側の権限を「足すだけ」に
   絞ること。今は人が手で移しており、その人は上書きも削除もできる。
+
+## 裁定B126 — 置き場と配信をAzureにそろえる（2026-12-27）
+
+所有者の判断。オントロジー化と管理をAzureで行う仕組みなので、保存、計算、
+配信をAzureにそろえる。Cloudflareの保存（R2）と
+計算（Workers）を足す案は採らない。
+
+- **原本は、東日本と西日本の2か所に置く。** `infra/originals` の保存の方式を
+  `Standard_GRS` に変えた。西日本へは遅れて写るので、直前の書き込みは失われうる。
+  **消した操作も写る。** 誤って消したときの備えは、版の保存と30日の復元期間で
+  あって、2か所にあることではない。契約そのものが止まった場合の備えにも
+  ならないので、Azureの外の控えは別に持つ。
+- **画面は、Azure Static Web Appsへ移す。まだ移していない。** 移すまでは、
+  Cloudflare Pagesから配信し続ける。独自ドメインとURLは変えない。
+- 移す前に、`/def/` のContent-TypeとCORS、無いパスへの404が今と同じに返る
+  ことを、`scripts/verify-site.py` で確かめる。
+- B125の「まだ無いもの」にある「別の会社への写し」は、上のとおり
+  「別の地域への写し」と「Azureの外の控え」に読み替える。
