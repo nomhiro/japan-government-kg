@@ -52,6 +52,20 @@ def check_entity_detail(client: httpx.Client, id_path: str) -> None:
         )
 
 
+def check_known_ministry(client: httpx.Client, project_id: str, ministry_id: str) -> None:
+    """答えの決まった1件。支出の多い事業でも、所管府省が返ること(裁定B121の再発検知)。"""
+    body = _get(client, f"/entity/{project_id}")
+    got = sorted(
+        r["related"]["id_path"]
+        for rels in body["relationships"].values()
+        for r in rels
+        if r["predicate"] == "ministry" and r["direction"] == "outgoing"
+    )
+    print(f"  GET /entity/{project_id} -> 所管府省 {got}")
+    if got != [ministry_id]:
+        raise VacuousResponse(f"/entity/{project_id} の所管府省が {got}。期待は {[ministry_id]}")
+
+
 def check_search(client: httpx.Client, q: str) -> None:
     body = _get(client, "/search", q=q, limit=5)
     print(f"  GET /search?q={q} -> {len(body['results'])} 件(truncated={body['truncated']})")
@@ -87,6 +101,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--base-url", default="http://localhost:8055")
     ap.add_argument("--entity-id", default="org/4000012090001")
     ap.add_argument("--law-id", default="law/429M60000442003")
+    ap.add_argument("--project-id", default="budget/2025/20868")
+    ap.add_argument("--project-ministry-id", default="org/5000012080001")
     args = ap.parse_args(argv)
 
     with httpx.Client(base_url=args.base_url, timeout=30) as client:
@@ -107,7 +123,10 @@ def main(argv: list[str]) -> int:
         print("\n-- 5. GET /path?from=&to= --")
         check_path(client, args.law_id, args.entity_id)
 
-    print("\n全5経路、実データで確認できた。")
+        print("\n-- 6. 答えの決まった1件(事業 → 所管府省) --")
+        check_known_ministry(client, args.project_id, args.project_ministry_id)
+
+    print("\n全5経路と答えの決まった1件を、実データで確認できた。")
     return 0
 
 

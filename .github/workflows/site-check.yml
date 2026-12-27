@@ -33,6 +33,10 @@ on:
     - cron: "0 21 * * *"
   workflow_dispatch:  # 手動でも回せるようにする
 
+permissions:
+  contents: read
+  issues: write  # RSの更新を知らせるIssueを立てるため(下の最後の段)
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -96,3 +100,17 @@ jobs:
           # 走ると、伝播前の素の取得がCDNにHTMLフォールバックを保存してしまう。
           # 迂回した取得で配信元の状態を確かめてから素の取得に進む。
           uv run python scripts/verify-site.py https://jgkg.norr-tech.com --wait-attempts 4 --wait-delay-seconds 15 --attempts 6 --delay-seconds 10
+
+      - name: Verify the production API with a known answer (read-only)
+        # 静的サイトの検査だけでは、APIが落ちていても、所管府省が欠けていても
+        # 合格してしまう(裁定B121)。前の段が落ちても、こちらは必ず調べる。
+        if: ${{ !cancelled() }}
+        run: |
+          : "${VITE_API_BASE:?リポジトリ変数 VITE_API_BASE が無い。APIを検査できない}"
+          uv run python scripts/smoke-test-api.py --base-url "$VITE_API_BASE"
+
+      - name: Look for updated RS files (HEAD only) and open an issue
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python scripts/check-rs-updates.py --open-issue
