@@ -28,7 +28,7 @@ from typing import Literal
 from pydantic import BaseModel
 from rdflib import RDF, Dataset, Graph, URIRef
 
-from jgkg import build, lake, sources, uris, validate
+from jgkg import build, lake, payee_names, sources, uris, validate
 from jgkg.config import get_settings
 from jgkg.connectors import egov_law, houjin_bangou, rs_system
 from jgkg.rdf import emit, stream_emit
@@ -2019,6 +2019,11 @@ def run(
         # 中間ファイルは事実上の隔離物として残る(バッチ単位の違反レポートとは
         # 別に、入力全体を再現できる状態を保つ意味がある)
         all_corporations_nq_path.unlink()
+
+    # 裁定B128: 団体と確かめられない支払先名を外す。**kg.nqへの追記がすべて
+    # 終わった後に当てる** —— 据え置いたグラフも法人の登録名も、ここで初めて揃う
+    names_withheld = payee_names.withhold(out_dir / "kg.nq")
+    print(f"支払先の名前を外した件数: {names_withheld}")
 
     surviving_graphs = sorted(str(c.identifier) for c in clean.graphs() if len(c) > 0)
     if include_all_corporations and corporations_all_quarantined == 0:

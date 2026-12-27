@@ -249,6 +249,22 @@ scripts/build-serve-images.sh release "$IMAGE_TAG"
 は`.env`の値。ACRに積むタグ=`$IMAGE_TAG`とは別の概念であることに注意)が
 ローカルに出来る。
 
+### 4.5 公開済みの版から、支払先の名前を外した版を作り直すとき(裁定B128)
+
+名前を外す規則を変えたとき、または本人の求めで名前を外すとき。元の版の
+`kg.nq` と `manifest.json` を1つのディレクトリに置く(`kg.nq.gz` は展開する)。
+
+```bash
+# 求めを受けた名前があれば、リポジトリの外のファイルに1行に1つ書いて指す
+export JGKG_WITHHELD_NAMES_FILE="<ファイルのパス>"
+scripts/build.sh --from-release <元の版のディレクトリ> --out-dir data/artifact/<新しい版の名前>
+scripts/publish-release.sh data/artifact/<新しい版の名前>            # 確かめるだけ
+scripts/publish-release.sh data/artifact/<新しい版の名前> --publish
+```
+
+その後、新しい版の名前を `IMAGE_TAG` にして、手順4から進める。
+古い版のReleaseをどうするかは、新しい版を配備して確かめてから決める。
+
 ### 5. ACRへタグ付けしてpushする(**コマンドを書くだけ。ここでは実行しない**)
 
 ```bash

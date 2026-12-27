@@ -70,6 +70,10 @@ usage() {
   --allow-partial            隔離が起きてもリリースを続ける(既定は止まる)
   --fail-on-stale            鮮度監視で陳腐化があればビルドを始めずに止める
   --out-dir PATH             成果物の出力先。既定は data/artifact/<最新の取得日>。
+  --from-release DIR         公開済みの版(kg.nq と manifest.json のあるディレクトリ)から、
+                             支払先の名前を外した版を作り直す(裁定B128)。本人の求めで
+                             外す名前は、環境変数 JGKG_WITHHELD_NAMES_FILE で渡す。--source の
+                             代わりに使い、--out-dir も必ず渡す
   --allow-overwrite          出力先(既定・明示のいずれも)に既に何らかのファイルが
                              あっても続行する(Ruling B31修正ラウンド3・項目3)。
                              **既定ではこのガードは--out-dirの明示有無を問わず
@@ -86,6 +90,7 @@ PIPELINE_FLAGS=()
 OUT=""
 ALLOW_OVERWRITE=0
 FAIL_ON_STALE=0
+FROM_RELEASE=""
 LATEST_DATE=""
 
 while [ $# -gt 0 ]; do
@@ -116,6 +121,11 @@ while [ $# -gt 0 ]; do
     --out-dir)
       [ $# -ge 2 ] || { echo "--out-dir に値が無い" >&2; usage; exit 2; }
       OUT="$2"
+      shift 2
+      ;;
+    --from-release)
+      [ $# -ge 2 ] || { echo "--from-release に値が無い" >&2; usage; exit 2; }
+      FROM_RELEASE="$2"
       shift 2
       ;;
     --allow-overwrite)
@@ -151,7 +161,16 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ ${#SOURCE_ARGS[@]} -eq 0 ]; then
+if [ -n "$FROM_RELEASE" ]; then
+  if [ ${#SOURCE_ARGS[@]} -ne 0 ] || [ ${#PIPELINE_FLAGS[@]} -ne 0 ] || [ -z "$OUT" ]; then
+    echo "--from-release は --out-dir と使い、--source などとは一緒に使えない" >&2
+    exit 2
+  fi
+  if [ "$FROM_RELEASE" -ef "$OUT" ]; then
+    echo "--from-release と --out-dir が同じ場所を指している(元の版を壊す)" >&2
+    exit 2
+  fi
+elif [ ${#SOURCE_ARGS[@]} -eq 0 ]; then
   echo "--source が1つも渡されていない" >&2
   usage
   exit 2
@@ -223,12 +242,18 @@ echo "== スキーマ生成 =="
 ./scripts/generate-schema.sh
 phase_done "スキーマ生成"
 
+if [ -n "$FROM_RELEASE" ]; then
+echo "== 公開済みの版から作り直す(名前を外し、検証する) =="
+uv run python -m jgkg.rerelease --from-release "$FROM_RELEASE" --out-dir "$OUT"
+phase_done "作り直し(公開済みのkg.nq→名前を外したkg.nq、検証含む)"
+else
 echo "== パイプライン実行(検証を含む) =="
 # 隔離が起きたら enforce_release_gate が例外を投げ、set -e で以降のインデックス
 # 構築・manifest作成に進まない。**レポートは例外の前に書く**(何が落ちたかを
 # 人が読めるようにするため。順序の保証は jgkg.pipeline.main の中にある)
 uv run python -m jgkg.pipeline "${SOURCE_ARGS[@]}" --out-dir "$OUT" "${PIPELINE_FLAGS[@]+"${PIPELINE_FLAGS[@]}"}"
 phase_done "パイプライン(取得済みスナップショット→kg.nq、検証含む)"
+fi
 
 echo "== TDB2インデックス構築(コンテナのネイティブ層) =="
 # **バインドマウント上に直接構築しない(task-11-fix-brief.md §2。発見7)。**
