@@ -132,14 +132,22 @@ jobs:
   #   2. `wrangler pages deploy` がブランチ名を推論してプレビューに配信し、
   #      `16 files uploaded` と成功を出したのに本番は2日前のままだった
   # 配信直後に verify-site.py を回せば、**どちらも即座に赤くなる**。
+  #
+  # 配信先は Azure Static Web Apps である(裁定B129・B131・B132)。上の2は
+  # Cloudflare Pages に配っていたころの失敗で、検査の理由として残している。
+  #
+  # 鍵は保存しない。GitHubの短命のトークンでサインインし、配信用トークンは
+  # その場で読む。IDなどの値は、公開のログに出ないように secrets に置いている。
   # ---------------------------------------------------------------------------
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_SITE_DEPLOY == 'true'
     runs-on: ubuntu-latest
-    # 連続pushでデプロイが競合しないよう直列化する(後勝ちで良い)
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
-      group: pages-deploy
+      group: azure-site-deploy
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -183,106 +191,6 @@ jobs:
         run: bash scripts/build-site.sh
 
       - name: Check the site build before shipping it
-        # test ジョブでも同じ検査をしているが、**配信するその成果物**を
-        # 配信直前に検査する。ビルドは決定的なので同じ結果になるはずで、
-        # ならなければそれ自体が発見である。
-        run: uv run python scripts/check-site-build.py
-
-      - name: Deploy to Cloudflare Pages
-        id: deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::warning::CLOUDFLARE_API_TOKEN が未設定なのでデプロイを飛ばす。リポジトリの Settings > Secrets and variables > Actions に CLOUDFLARE_API_TOKEN(スコープ: Account > Cloudflare Pages > Edit)と CLOUDFLARE_ACCOUNT_ID を設定すること。設定するまで本番は更新されない(site-check.yml が翌日に検出する)"
-            echo "skipped=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # **--branch main は必須。** 省略すると wrangler が現在のブランチ名を
-          # 使い、本番ではなくそのブランチのプレビュー配信になる(独自ドメインは
-          # 更新されない)。2026-08-25に実際に踏んだ。
-          # wrangler はメジャー固定にする(配信ツールでデータに影響しないため、
-          # linkml や Jena のような厳密固定はしない)。
-          npx --yes wrangler@4 pages deploy site --project-name jgkg --branch main
-
-      - name: Verify the standby site after deploying
-        if: steps.deploy.outputs.skipped != 'true'
-        run: |
-          # **伝播待ちはCDNを迂回した取得で行う**(裁定B107。裁定B84の対処の訂正)。
-          #
-          # 以前ここは素の取得を10回×30秒くり返していた。だがCloudflare Pages は
-          # 存在しないパスに「200 + HTML」を返し、**伝播前の素の取得がその応答を
-          # 実利用者と同じキャッシュキーに最大4時間保存してしまう**。
-          # つまり最初の一瞥が破損を作るので、待つ回数を増やしても同じ破損を
-          # 読み続けるだけだった(2026-09-12、`/assets/index-Cmis3__R.js` で
-          # 10回・5分間すべて同一のHTMLを観測。同時刻にクエリ文字列付きで
-          # 取ると正しいバイト列が返った)。被害はCIに留まらない——そのPoPを
-          # 使う実利用者はJavaScriptの代わりにHTMLを受け取り、アプリが起動しない。
-          #
-          # いまは `--wait-attempts`(迂回した取得で最大5分待つ。素の取得はしない)
-          # → `--attempts`(素の取得。エッジの反映待ちを3回だけ吸収)の順に走る。
-          # ゲートは弱めていない: 本当に違うバイト列は待っても一致しない。
-          #
-          # **検査するのは pages.dev の側である**(裁定B131)。本番のドメインは
-          # Azure を指しており、ここで見ると別の配信の結果を見てしまう。
-          if uv run python scripts/verify-site.py https://jgkg.pages.dev --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30; then
-            echo "控えの配信の検査に合格した"
-            exit 0
-          fi
-          echo "::error::配信は成功したが、控えの配信の検査が通らない。「配信元がビルド成果物を配っていない」なら配備が届いていないか配信漏れ。NG行が「本文がHTML…配信元には正しいバイト列がある」ならCDNに古い応答が居座っている(内容ハッシュを変えるかキャッシュを消すこと)。「本文はHTMLではない」なら配備されたバイト列が実際に違う"
-          exit 1
-
-  # ---------------------------------------------------------------------------
-  # 本番の配信。Azure Static Web Apps に配る(裁定B129・B131)
-  #
-  # 上の `deploy`(Cloudflare Pages)は、DNSを戻せるように残している控えである。
-  # 両方へ配り、同じ検査にかける。
-  #
-  # 鍵は保存しない。GitHubの短命のトークンでサインインし、配信用トークンは
-  # その場で読む。IDなどの値は、公開のログに出ないように secrets に置いている。
-  # ---------------------------------------------------------------------------
-  deploy-azure:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_SITE_DEPLOY == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    concurrency:
-      group: azure-site-deploy
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python
-        run: uv python install 3.12
-
-      - name: Install dependencies
-        run: uv sync --extra dev
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        run: npm ci
-        working-directory: frontend
-
-      - name: Pass VITE_API_BASE to the build, exactly as the deploy job does
-        if: vars.VITE_API_BASE != ''
-        run: echo "VITE_API_BASE=${{ vars.VITE_API_BASE }}" >> "$GITHUB_ENV"
-
-      - name: Build the static site
-        run: bash scripts/build-site.sh
-
-      - name: Check the site build before shipping it
         run: uv run python scripts/check-site-build.py
 
       # サインインするワークフローなので、動くタグではなくコミットで固定する
@@ -314,4 +222,6 @@ jobs:
           skip_api_build: true
 
       - name: Verify production after deploying
+        # 伝播待ちはCDNを迂回した取得で行う(`--wait-attempts`)。伝播前に素の取得を
+        # すると、CDNが古い応答を利用者と同じキャッシュに残しうる(裁定B107)。
         run: uv run python scripts/verify-site.py https://jgkg.norr-tech.com --wait-attempts 20 --wait-delay-seconds 15 --attempts 3 --delay-seconds 30
