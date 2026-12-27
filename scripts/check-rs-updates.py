@@ -1,4 +1,7 @@
-"""RSの配布ZIPが更新されたかを、中身を取らずに調べる(日次検査の1段)。
+"""RSの配布ZIPが更新されたかを、中身を取らずに調べる(手元か、日本国内の環境で流す)。
+
+**GitHub Actionsでは使えない**(裁定B124)。2026-12-27に試すと、配布ZIPのURLに
+HTTP 200のHTMLが返った。手元からは同じURLでZIPが返る。
 
 配布ZIPのETagをHEADだけで集め、`data/reference/rs-etags.json` に記録した値と
 比べる。違えば GitHub の Issue を1件立てる。**ZIPの中身は取得しない** ——
@@ -61,7 +64,7 @@ def issue_title(year: int, after: dict[str, str]) -> str:
 def issue_body(year: int, changed: list[str]) -> str:
     rows = "\n".join(f"- {RS_GROUP_FILENAMES[g].format(year=year)}" for g in changed)
     return (
-        "日次検査が、行政事業レビューの配布ZIPのETagが記録と違うことを見つけました。"
+        "更新の確認で、行政事業レビューの配布ZIPのETagが記録と違うことが分かりました。"
         "中身は取得していません。\n\n"
         f"違っていたファイル({len(changed)}本):\n{rows}\n\n"
         "取り込むか、取り込まないと決めたら、"
