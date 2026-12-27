@@ -28,7 +28,9 @@ def _dir(source_id: str, fetched_on: datetime.date) -> Path:
     return root / source_id / fetched_on.isoformat()
 
 
-def save(source_id: str, fetched_on: datetime.date, filename: str, content: bytes) -> Snapshot:
+def save(
+    source_id: str, fetched_on: datetime.date, filename: str, content: bytes, url: str | None = None
+) -> Snapshot:
     """スナップショットを保存する。
 
     メタデータファイルの存在を「コミット済み」の印として使う。データ本体だけが
@@ -53,8 +55,11 @@ def save(source_id: str, fetched_on: datetime.date, filename: str, content: byte
         sha256=hashlib.sha256(content).hexdigest(),
         byte_size=len(content),
     )
+    record = {**asdict(snap), "path": str(snap.path), "fetched_on": fetched_on.isoformat()}
+    if url is not None:
+        record["url"] = url
     meta_json = json.dumps(
-        {**asdict(snap), "path": str(snap.path), "fetched_on": fetched_on.isoformat()},
+        record,
         ensure_ascii=False,
         indent=2,
     )

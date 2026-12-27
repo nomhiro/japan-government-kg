@@ -15,6 +15,10 @@ describe("個人情報の扱い(#/privacy)", () => {
     window.location.hash = "#/privacy";
     render(<App />);
     expect(screen.getByRole("heading", { name: "集めている資料と、個人情報の扱い" })).toBeTruthy();
+    // 政治資金収支報告書を保存する前提の約束(裁定B134)。消すなら、先に保存をやめる。
+    expect(screen.getByText(/組織の資料、政治資金収支報告書\)を集め/)).toBeTruthy();
+    expect(screen.getByText(/政府の活動と政治資金の記録を作って公開すること/)).toBeTruthy();
+    expect(screen.getByText(/寄附をした個人の情報は公開しません/)).toBeTruthy();
     for (const name of ["使う目的", "含まれることがある個人情報", "公開しないもの", "保存のしかた", "お問い合わせ"]) {
       expect(screen.getByRole("heading", { name })).toBeTruthy();
     }

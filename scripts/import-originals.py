@@ -35,6 +35,7 @@ ALLOWED = (
     "rs-system",
     "rs-system-api",
     "rs-system-api-details",
+    "political-funds-reports",
 )
 UNKNOWN = "不明"
 WORKERS = 8

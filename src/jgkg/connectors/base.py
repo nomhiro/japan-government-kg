@@ -29,12 +29,16 @@ def fetch_to_lake(
     fetched_on: datetime.date,
     filename: str,
     fetcher: Callable[[], bytes],
+    url: str | None = None,
 ) -> FetchResult:
-    """冪等な取得。既にスナップショットがあれば取得せずスキップする。"""
+    """冪等な取得。既にスナップショットがあれば取得せずスキップする。
+
+    `url` を渡すと、どこから取ったかが `.meta.json` に残る。
+    """
     existing = _existing(source_id, fetched_on, filename)
     if existing is not None:
         return FetchResult(snapshot=existing, skipped=True)
 
     content = fetcher()
-    snap = lake.save(source_id, fetched_on, filename, content)
+    snap = lake.save(source_id, fetched_on, filename, content, url=url)
     return FetchResult(snapshot=snap, skipped=False)
