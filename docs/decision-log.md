@@ -9151,3 +9151,23 @@ SHACL、参照整合、重複行を検査する。
 - 窓口に求めが届いたら、該当する表示をいったん外し、2週間を目安に返事をする。
   支払先の名前は `JGKG_WITHHELD_NAMES_FILE` に書いて版を作り直す（裁定B128）。
 - 氏名の入りうる種類の原本を置き場に足すのは、このページを載せた後にする。
+
+## 裁定B131 — 本番の配信をAzureに切り替えた（2026-12-27）
+
+所有者の判断。`jgkg.norr-tech.com` のDNSを、Cloudflare PagesからStatic Web Appsへ替えた。
+裁定B126・B127・B129の続きで、**これからの本番は `deploy-azure` が配るほうである。**
+
+- 替える前に、同じドメイン名のまま接続先だけを替えて、23のパスを比べた。語彙と
+  資産の中身は同じだった。HTMLの差は、Cloudflareが自動で足すスクリプトだけだった。
+- Cloudflareのプロキシは通さない（DNSだけ）。証明書はAzureの側が出している。
+- CSSとJavaScriptの `Content-Type` の書き方が変わった
+  （`text/css; charset=utf-8` → `text/css`、`application/javascript` → `text/javascript`）。
+- **Cloudflare Pagesへの配信は、戻すときの控えとして残す。** `deploy` ジョブは
+  `jgkg.pages.dev` を検査する。本番のドメインを検査すると、別の配信の結果を見てしまう。
+  戻すときは、`jgkg` の行をCNAME `jgkg.pages.dev`（プロキシあり）に戻し、
+  2つのジョブの検査先も入れ替える。
+- 無料プランなので、稼働の保証は無い。転送が月100GBを超えると配信が止まる。
+
+裁定B129の secrets のうち `AZURE_SITE_URL` は、使わなくなった。
+
+残っていること: 控えの配信をやめる時期。
