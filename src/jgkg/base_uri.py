@@ -118,6 +118,8 @@ ALLOWED_EXTERNAL_HOSTS: frozenset[str] = frozenset({
     # `llm.py`のトークンスコープに現れる
     "aif-jgkg.cognitiveservices.azure.com",
     "cognitiveservices.azure.com",
+    # 原本の定期取得の見張りが、ジョブの実行の状態を読む先(裁定B135)
+    "management.azure.com",
 })
 
 # 絶対IRIの抜き出し。Turtleの `<...>`、YAMLの素の値、Pythonの文字列リテラル、

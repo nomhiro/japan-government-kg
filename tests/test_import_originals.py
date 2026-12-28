@@ -208,7 +208,7 @@ def store(monkeypatch):
     for name, attrs in {
         "azure": {},
         "azure.core": {},
-        "azure.core.exceptions": {"ResourceExistsError": _Exists},
+        "azure.core.exceptions": {"HttpResponseError": _Exists, "ResourceExistsError": _Exists},
         "azure.identity": {"AzureCliCredential": lambda **k: None},
         "azure.storage": {},
         "azure.storage.blob": {"BlobServiceClient": Service},
@@ -300,3 +300,12 @@ def test_refused_files_make_the_exit_code_nonzero(tmp_path, store, capsys):
     assert mod.main(["--account", "x", "--execute", "--lake", str(tmp_path)]) == 1
     assert list(_raw(store).values()) == [b"abc"]
     assert "断る no-such-source/2026-01-02/a.pdf" in capsys.readouterr().out
+
+
+def test_a_file_too_big_to_send_at_once_is_refused_before_sending(tmp_path, store, monkeypatch, capsys):
+    _put(tmp_path, "egov-law", "big", b"12345")
+    _put(tmp_path, "egov-law", "small", b"1")
+    monkeypatch.setattr(mod, "MAX_BYTES", 3)
+    assert mod.main(["--account", "a", "--lake", str(tmp_path), "--execute"]) == 1
+    assert len(_raw(store)) == 1
+    assert len(_ledgers(store)) == 1
