@@ -67,6 +67,34 @@ def sub_pages(report: str, page: bytes) -> list[str]:
     return [name.decode("ascii") for name in dict.fromkeys(found)]
 
 
+def check_pdf(body: bytes) -> None:
+    """PDFの始まりと終わりがあるか。途中で切れた物を、取れたことにしない。"""
+    if not body.startswith(b"%PDF-"):
+        raise UnexpectedResponseError("PDFではない応答")
+    if b"%%EOF" not in body[-2048:]:
+        raise UnexpectedResponseError("PDFの終わりが無い")
+
+
+def pdf_url(report: str, name: str) -> str:
+    return f"{BASE_URL}/contents/{report}/{quote(name)}"
+
+
+def walk(report: str, page: Callable[[str, str, Callable[[str, bytes], list[str]]], list[str]]) -> list[str]:
+    """公表分のページを全部読み、PDFの名前を返す。`page(名前, URL, 読み方)` が1ページを読む。"""
+    if not REPORT.fullmatch(report):
+        raise ValueError(f"受け取らない名前: {report!r}(SD、SA、SSのどれかに、公表日の8桁)")
+    if report.startswith("SS"):
+        root = f"{BASE_URL}/reports/{report}/"
+        names = [
+            name
+            for sub in page(f"{report}.html", root, sub_pages)
+            for name in page(f"{report}_{sub.replace('/', '_')}.html", f"{root}{sub}.html", pdf_names)
+        ]
+    else:
+        names = page(f"{report}.html", f"{BASE_URL}/reports/{report}.html", pdf_names)
+    return list(dict.fromkeys(names))
+
+
 def fetch_report(
     report: str,
     fetched_on: datetime.date,
@@ -78,8 +106,6 @@ def fetch_report(
     返すのは、取れた物と、取れなかったPDFの名前。無いPDF(404)とPDFでない応答は飛ばして
     続ける。相手の不調(429、5xx、接続の失敗)では、続けずに例外で止まる。
     """
-    if not REPORT.fullmatch(report):
-        raise ValueError(f"受け取らない名前: {report!r}(SD、SA、SSのどれかに、公表日の8桁)")
     owns_client = client is None
     c = client or httpx.Client(
         timeout=TIMEOUT, follow_redirects=True, transport=httpx.HTTPTransport(retries=3)
@@ -102,25 +128,15 @@ def fetch_report(
 
     def get_pdf(url: str) -> bytes:
         body = get(url)
-        if not body.startswith(b"%PDF-"):
-            raise UnexpectedResponseError(f"PDFではない応答: {url}")
+        check_pdf(body)
         return body
 
     results: list[FetchResult] = []
     missing: list[str] = []
     try:
-        if report.startswith("SS"):
-            # ページを全部読んでからPDFを取る。知らない形があれば、大量に取る前に止まる。
-            root = f"{BASE_URL}/reports/{report}/"
-            names = [
-                name
-                for sub in page(f"{report}.html", root, sub_pages)
-                for name in page(f"{report}_{sub.replace('/', '_')}.html", f"{root}{sub}.html", pdf_names)
-            ]
-        else:
-            names = page(f"{report}.html", f"{BASE_URL}/reports/{report}.html", pdf_names)
-        for name in dict.fromkeys(names):
-            url = f"{BASE_URL}/contents/{report}/{quote(name)}"
+        # ページを全部読んでからPDFを取る。知らない形があれば、大量に取る前に止まる。
+        for name in walk(report, page):
+            url = pdf_url(report, name)
             try:
                 results.append(
                     fetch_to_lake(SOURCE_ID, fetched_on, f"{report}_{name}", lambda url=url: get_pdf(url), url=url)

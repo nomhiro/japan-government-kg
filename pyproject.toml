@@ -22,6 +22,16 @@ dependencies = [
 # 推移依存に頼らず宣言する(裁定B83)
 dev = ["pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.9", "pyyaml>=6.0"]
 
+[dependency-groups]
+# 週1回の取得のジョブ(docker/collector.Dockerfile)に入れる物だけ。原本の置き場に
+# 書けるIDで動くので、使わない部品を入れない(裁定B135)。
+collector = [
+    "azure-identity>=1.25.3",
+    "azure-storage-blob>=12.24",
+    "httpx>=0.28",
+    "pydantic-settings>=2.7",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

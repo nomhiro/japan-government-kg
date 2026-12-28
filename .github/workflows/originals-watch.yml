@@ -1,0 +1,52 @@
+name: Originals watch
+
+# 原本の定期取得(Azureのジョブ)が動いているかを、1日1回見る(裁定B135)。
+#
+# 取得と別の場所に置くのは、同じ場所だと両方が一緒に止まるためである。逆に、この
+# ワークフローが止まったことには、ジョブの側が気づく(collect_political_funds.py)。
+# GitHubは、60日動きの無い公開リポジトリの定期実行を止める。
+#
+# 動かす順番: environment `originals-watch` を、使える枝を main だけにして作る(作らずに
+# 動かすと、制限の無い environment が自動で作られる)。secrets を2つ入れ、最後に変数
+# `ORIGINALS_WATCH` を true にする。
+
+on:
+  schedule:
+    # 22:37 UTC = 07:37 JST。毎時0分は混むので避ける。
+    - cron: "37 22 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: これより長く始まっていなければ知らせる(日)
+        default: "8"
+
+permissions: {}
+
+jobs:
+  watch:
+    if: vars.ORIGINALS_WATCH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: originals-watch
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure
+        # 失敗しても次へ進む。読めなかったことも、次の段がIssueで知らせる。
+        continue-on-error: true
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_WATCH_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Look at the job
+        env:
+          JOB_ID: ${{ secrets.AZURE_WATCH_JOB_ID }}
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || '8' }}
+        run: python3 scripts/watch-originals.py --days "$DAYS"

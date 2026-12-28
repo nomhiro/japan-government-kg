@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import json
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from jgkg.originals import MAX_BYTES, put
+from jgkg.originals import sha256 as _sha256
 
 # 名前は、出典の登録(jgkg.sources.SOURCES)と同じものを使う。
 ALLOWED = (
@@ -39,10 +41,6 @@ ALLOWED = (
 )
 UNKNOWN = "不明"
 WORKERS = 8
-
-
-def _sha256(body: bytes) -> str:
-    return hashlib.sha256(body).hexdigest()
 
 
 def _row(source: str, item: str, digest: str, path: Path, fetched_on: str, known: dict) -> dict:
@@ -123,25 +121,11 @@ def plan_run(folder: Path) -> tuple[list[dict], list[str]]:
 
 
 def _upload(raw, row: dict) -> str:
-    """1つ送り、読み戻して中身のsha256を確かめる。送ったつもりで終わらせない。"""
-    from azure.core.exceptions import ResourceExistsError
-
     # 確かめたバイト列を、そのまま送る。開き直すと、その間に変わった中身を違う名前で置きうる。
     body = row["path"].read_bytes()
     if _sha256(body) != row["sha256"]:
         raise ValueError(f"計画の後に中身が変わった: {row['blob']}")
-    blob = raw.get_blob_client(row["blob"])
-    try:
-        blob.upload_blob(body, overwrite=False, metadata={"sha256": row["sha256"]})
-        result = "uploaded"
-    except ResourceExistsError:
-        result = "already-there"
-    h = hashlib.sha256()
-    for chunk in blob.download_blob().chunks():
-        h.update(chunk)
-    if h.hexdigest() != row["sha256"]:
-        raise ValueError(f"読み戻した中身が違う: {row['blob']}")
-    return result
+    return put(raw, row["blob"], body)
 
 
 def main(argv: list[str]) -> int:
@@ -162,6 +146,9 @@ def main(argv: list[str]) -> int:
             return 1
         rows += found
         refused += no
+    # 足すだけの権限でも同じ道具を使えるよう、分割しては送らない。送り始める前に断る。
+    refused += [f"{r['source']}/{r['item']}(大きすぎる)" for r in rows if r["byte_size"] > MAX_BYTES]
+    rows = [r for r in rows if r["byte_size"] <= MAX_BYTES]
     blobs = {r["blob"]: r for r in rows}
     total = sum(r["byte_size"] for r in blobs.values())
     print(f"置く: 台帳{len(rows)}行、中身{len(blobs)}件 {total / 1e6:.1f} MB / 断る: {len(refused)}件")
@@ -181,7 +168,7 @@ def main(argv: list[str]) -> int:
     svc = BlobServiceClient(
         f"https://{args.account}.blob.core.windows.net",
         credential=AzureCliCredential(process_timeout=60),
-        max_single_put_size=1024 * 1024 * 1024,
+        max_single_put_size=MAX_BYTES,
         connection_timeout=600,
         read_timeout=600,
     )

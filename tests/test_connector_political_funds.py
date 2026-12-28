@@ -13,7 +13,7 @@ DAY = datetime.date(2026, 1, 2)
 PAGE = """<html><meta charset="utf-8"><a href="/top.html">総務省</a>
 <a href="../contents/SD20240229/01.pdf">架空の会</a><a href="../contents/SD20240229/02.pdf">架空の会(二)</a>
 <a href="../contents/SD20240229/01.pdf">架空の会</a></html>""".encode()
-PDF = b"%PDF-1.4 "
+PDF = b"%PDF-1.4 %%EOF "
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +76,7 @@ def test_a_second_run_continues_where_the_first_stopped():
     assert seen == ["02.pdf"]
 
 
-@pytest.mark.parametrize("broken", [b"<html>", 404])
+@pytest.mark.parametrize("broken", [b"<html>", b"%PDF-1.4 cut", 404])
 def test_one_broken_link_does_not_hold_back_the_rest(broken):
     """期限のある資料なので、1本のために残りを取り損ねない。欠けは必ず知らせる。"""
     _, missing = mod.fetch_report("SD20240229", DAY, client=_client(GOOD | {"01.pdf": broken}), interval=0)
