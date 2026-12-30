@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from jgkg import payee_names
-from jgkg.payee_names import WITHHELD
+from jgkg.payee_names import WITHHELD, is_shown, normalize
 
 BASE = "https://jgkg.norr-tech.com"
 RS = f"<{BASE}/graph/rs-system/2026-09-11>"
@@ -322,3 +322,50 @@ def _env() -> dict[str, str]:
     import os
 
     return {**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": "src"}
+
+
+# --- 読んで確かめた呼び名(裁定B138) ---------------------------------------------
+
+
+REVIEWED = ["年金受給者", "都道府県（市町村国保分）", "利水者等", "札幌開発建設部", "業務経費"]
+
+
+@pytest.mark.parametrize("name", REVIEWED)
+def test_a_reviewed_name_is_shown(name: str) -> None:
+    assert is_shown(name)
+
+
+@pytest.mark.parametrize("name", REVIEWED)
+@pytest.mark.parametrize("form", ["{p}{n}", "{p} {n}", "{n}{p}", "{n} {p}", "{n}（{p}）", "{p}（{n}）", "{n}・{p}"])
+def test_a_person_beside_a_reviewed_name_stays_withheld(name: str, form: str) -> None:
+    """一覧は全体の一致だけに使う。氏名が添えられた表記を、一覧が通してはならない。"""
+    assert not is_shown(form.format(n=name, p="見本太郎"))
+
+
+def test_the_reviewed_list_holds_only_what_the_rules_withhold(monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = payee_names.REVIEWED_NAMES_FILE.read_text(encoding="utf-8").splitlines()
+    names = [x for x in lines if x and not x.startswith("#")]
+    assert names == sorted(set(names)), "並び順か重複"
+    assert all(normalize(x) == x for x in names), "幅や空白をそろえた形で書く"
+    monkeypatch.setattr(payee_names, "_REVIEWED", frozenset())
+    assert not [x for x in names if is_shown(x)], "規則だけで出る名前は書かない"
+
+
+def test_a_reviewed_name_does_not_replace_a_registered_name(tmp_path):
+    """一覧は、伏せた名前を出すためだけに使う。登録名が出ている支払先を、総称に変えない。"""
+    s = f"<{BASE}/id/budget/2025/1/1>"
+    out, report = _run(
+        tmp_path,
+        _exp(1, "札幌開発建設部", recipient="1"),
+        [f'{s} {_b("role")} "札幌開発建設部への示達" {RS} .'],
+        _org("1", "国土交通省"),
+    )
+    assert f'{s} {LABEL} "国土交通省"@ja' in out
+    assert report.registered_names == 1
+    assert "札幌開発建設部への示達" in out
+
+
+def test_a_reviewed_payee_and_block_are_shown_without_a_corporate_number(tmp_path):
+    out, report = _run(tmp_path, _exp(1, "年金受給者", payee_label=True), _block("A", "年金受給者"))
+    assert WITHHELD not in out
+    assert report.expenditures == report.blocks == 0

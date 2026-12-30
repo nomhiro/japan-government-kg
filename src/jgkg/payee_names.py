@@ -7,6 +7,8 @@ RSの支払先には、個人の氏名が入ることがある。個人かどう
 - 法人番号のある支払先は、法人の名前を出す。RSの表記が団体の形をしておらず、
   登録名とも違うときは、登録名に替える(後ろに個人名が添えられている場合がある)。
 - 法人番号の無い支払先は、`is_shown()` が真のものだけを出す。
+- 規則で言い切れない総称や部署の名前は、読んで確かめた一覧(`reviewed_names.txt`)と
+  全体が一致したときだけ出す(裁定B138)。一覧に無い新しい名前は、伏せる側に入る。
 - ブロック名は、支払先の名前をそのまま使っていることが多い。同じ規則を当て、
   仕事の説明と分かるものは残す。
 - 役割と資金の流れの説明に、同じ事業で伏せた名前があれば、そこも置き換える。
@@ -23,7 +25,7 @@ import os
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
@@ -277,6 +279,14 @@ _TRANSFER = re.compile(
 )
 
 
+#: 規則では言い切れないが、読んで団体か総称と確かめた呼び名(裁定B138)。
+REVIEWED_NAMES_FILE = Path(__file__).with_name("reviewed_names.txt")
+_REVIEWED = frozenset(
+    line for line in REVIEWED_NAMES_FILE.read_text(encoding="utf-8").splitlines()
+    if line and not line.startswith("#")
+)
+
+
 def _is_generic(text: str) -> bool:
     if _CODE.fullmatch(text):
         return True
@@ -379,7 +389,7 @@ def _names_someone(text: str, municipalities: frozenset[str]) -> bool:
     return (
         m is not None
         and _looks_like_name(m.group(1))
-        and not is_shown(m.group(1), municipalities)
+        and not _shown_by_rule(m.group(1), municipalities)
     )
 
 
@@ -423,6 +433,10 @@ def _members_are_safe(text: str, municipalities: frozenset[str]) -> bool:
 
 def is_shown(name: str, municipalities: frozenset[str] = frozenset()) -> bool:
     """法人番号の無い支払先の名前を、公開してよいか。迷うものは偽にする。"""
+    return normalize(name) in _REVIEWED or _shown_by_rule(name, municipalities)
+
+
+def _shown_by_rule(name: str, municipalities: frozenset[str]) -> bool:
     if name == WITHHELD:
         return True
     text = _TAG.sub("", normalize(name)).strip()
@@ -491,6 +505,8 @@ def _core(name: str) -> str:
 
 def _needles(label: str, municipalities: frozenset[str]) -> set[str]:
     """伏せた名前を説明文の中で探すための語。全体と、説明できなかった部分。"""
+    if normalize(label) in _REVIEWED:
+        return set()
     text = _without_others(normalize(label))
     found = {_core(text)} if len(_core(text)) >= 3 and not is_shown(text, municipalities) else set()
     unknown: list[str] = []
@@ -648,11 +664,11 @@ def _plan(path: Path) -> _Plan:
 
     requested = requested_names()
 
-    def shown(name: str) -> bool:
+    def shown(name: str, judge: Callable[[str, frozenset[str]], bool] = is_shown) -> bool:
         core = _core(name)
         if any(r in core for r in requested):
             return False
-        return is_shown(name, towns) or (core in companies and " " not in normalize(name))
+        return judge(name, towns) or (core in companies and " " not in normalize(name))
 
     plan = _Plan()
     withheld: dict[str, set[str]] = defaultdict(set)
@@ -689,7 +705,8 @@ def _plan(path: Path) -> _Plan:
         label = node["label"]
         if registered := organizations.get(node.get("recipient", "")):
             payees_in_block[node.get("inBlock", "")].add(_core(registered))
-            if shown(label) or _core(label) == _core(registered):
+            # 読んで確かめた一覧は使わない。使うと、登録名が「業務経費」のような総称に替わる
+            if shown(label, _shown_by_rule) or _core(label) == _core(registered):
                 continue
             plan.labels[s] = registered
             plan.report.registered_names += 1

@@ -266,6 +266,9 @@ scripts/publish-release.sh data/artifact/<新しい版の名前>            # �
 scripts/publish-release.sh data/artifact/<新しい版の名前> --publish
 ```
 
+**この手順は、名前を伏せる向きにだけ使える。** 伏せた名前を出すように変えたときは、公開した版に
+元の名前が残っていないので、原本から作り直す（裁定B138）。
+
 その後、新しい版の名前を `IMAGE_TAG` にして、手順4から進める。
 古い版のReleaseをどうするかは、新しい版を配備して確かめてから決める。
 
