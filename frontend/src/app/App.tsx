@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { ChatPage } from "../features/chat/ChatPage";
 import { DataPage } from "../features/data/DataPage";
 import { EntityPage } from "../features/entity/EntityPage";
+import { BudgetPage } from "../features/overview/BudgetPage";
 import { TopPage } from "../features/overview/TopPage";
 import { PathPage } from "../features/path/PathPage";
 import { PrivacyPage } from "../features/privacy/PrivacyPage";
@@ -17,9 +18,8 @@ import { useRoute } from "./useRoute";
 
 function NotFound({ hash }: { hash: string }): JSX.Element {
   return (
-    <div className="jg-band">
+    <div className="jg-band jg-doc">
       <div className="jg-inner jg-stack jg-stack--5 jg-notfound">
-        <span className="jg-eyebrow">404</span>
         <h1 className="jg-h1">このページはありません</h1>
         <p className="jg-lead">
           <code>{hash || "(空)"}</code> に対応する画面がありません。リンクが古いか、URLが途中で切れている可能性があります。
@@ -35,9 +35,9 @@ function NotFound({ hash }: { hash: string }): JSX.Element {
           <button
             type="button"
             className="jg-btn"
-            onClick={() => navigate({ name: "search", q: "" })}
+            onClick={() => navigate({ name: "explore" })}
           >
-            探す
+            つながりを辿る
           </button>
         </div>
       </div>
@@ -49,8 +49,11 @@ function Body({ route }: { route: ReturnType<typeof useRoute> }): JSX.Element {
   switch (route.name) {
     case "top":
       return <TopPage />;
+    case "budget":
+      return <BudgetPage />;
     case "search":
-      return <SearchPage q={route.q} />;
+      // 探す言葉がまだ無いときは、地図から選べるようにする(裁定B115)。
+      return route.q.trim() ? <SearchPage q={route.q.trim()} /> : <TopPage />;
     case "explore":
       return <ExplorePage center={route.center} />;
     case "entity":

@@ -1,13 +1,12 @@
+// つながりを辿る画面(#/explore)。中心を1つ決めて、画面いっぱいの図で見せる(裁定B136)。
 import { apiUnavailableReason, entityDetail, fetchOverview, type EntityRef } from "../../api/client";
 import { useApiQuery } from "../../api/useApiQuery";
 import { useRoute } from "../../app/useRoute";
-import { Band, Caveat, Empty, ErrorBox, Loading } from "../../components/ui";
+import { Empty, ErrorBox, Loading, TypeBadge } from "../../components/ui";
 import { displayName } from "../../lib/display-name";
 import { latestFiscalYear, ministriesForFiscalYear } from "../../lib/overview-format";
-import { EXPLORE_DEFAULT_LAYOUT, exploreHash, navigate, parseGraphParams, replaceExploreParams, routeToHash } from "../../router";
+import { EXPLORE_DEFAULT_LAYOUT, exploreHash, navigate, parseGraphParams, replaceExploreParams } from "../../router";
 import { GraphView } from "../graph/GraphView";
-import { Discovery } from "./Discovery";
-import "./explore.css";
 
 export function ExplorePage({ center }: { center?: string }) {
   useRoute();
@@ -23,50 +22,59 @@ export function ExplorePage({ center }: { center?: string }) {
   const entity: EntityRef | undefined = detail.status === "ready" && detail.data ? detail.data : undefined;
   const params = parseGraphParams(location.hash, { defaultLayout: EXPLORE_DEFAULT_LAYOUT });
 
+  const panel = (
+    <div className="jg-panel">
+      <div className="jg-stack jg-stack--3">
+        {entity ? <div><TypeBadge type={entity.type} /></div> : null}
+        <h1 className="jg-panel__title">{entity ? `${displayName(entity)}のつながり` : "つながりを辿る"}</h1>
+        <p className="jg-sm jg-ink2">点を選ぶと内容と出典が出ます。そこを中心にして、さらに先へ進めます。</p>
+      </div>
+      {unavailable ? <ErrorBox>{unavailable}</ErrorBox> : null}
+      {!unavailable && overview.status === "error" ? <ErrorBox>府省の一覧をいま取得できません。対象のURLがあれば、その図は表示できます。</ErrorBox> : null}
+      {!unavailable && !idPath && overview.status === "loading" ? <Loading label="府省の一覧を読み込み中" /> : null}
+      {!unavailable && !idPath && data ? <Empty>入口となる府省が記録されていません。</Empty> : null}
+      {!unavailable && idPath && detail.status === "loading" ? <Loading label="対象を読み込み中" /> : null}
+      {detail.status === "error" ? <ErrorBox>対象をいま取得できません。ページを再読み込みするか、別の府省を選んでください。</ErrorBox> : null}
+      {idPath && detail.status === "ready" && detail.data === null ? <Empty>この対象は見つかりませんでした。別の府省を選んでください。</Empty> : null}
+      {entity && idPath ? (
+        <button type="button" className="jg-btn jg-btn--primary" onClick={() => navigate({ name: "entity", idPath })}>
+          詳細ページを開く
+        </button>
+      ) : null}
+      {ministries.length ? (
+        <label className="jg-panel__field">
+          入口の府省
+          <select value={ministries.some((m) => m.id_path === idPath) ? idPath : ""}
+            onChange={(e) => navigate({ name: "explore", center: e.target.value })}>
+            <option value="" disabled>府省以外を表示中</option>
+            {ministries.map((m) => <option key={m.id_path} value={m.id_path}>{displayName(m)}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <div className="jg-panel__fine">
+        {ministries.length ? (
+          <p>{year}年度の予算集計に現れる府省から選べます。{!center ? "最初は、記録された事業が最も多い府省を表示します。" : ""}</p>
+        ) : null}
+        {entity ? (
+          <p>
+            この対象から深さ{params.depth}の範囲です。KG全体ではありません。
+            {params.layout === "organic" ? "点の大きさは、取得したつながりの本数です。" : ""}
+            記録がないことは、現実に関係がないことを意味しません。
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+
   return (
-    <>
-      <Band full wide>
-        <div className="jg-explore-page jg-stack jg-stack--4">
-          <div className="jg-row jg-row--between">
-            <div><p className="jg-eyebrow">活動・制度・組織の関係を辿る</p><h1 className="jg-h1">つながりを探索する</h1></div>
-            <a className="jg-btn" href={routeToHash({ name: "search", q: "" })}>名前・キーワードで検索</a>
-          </div>
-          <p className="jg-sm jg-muted">気になる点を選び、その先の関係を開いて調べられます。</p>
-          {unavailable ? <ErrorBox>{unavailable}</ErrorBox> : null}
-          {!unavailable && overview.status === "error" ? <ErrorBox>府省の一覧をいま取得できません。対象のURLがあれば、そのグラフは表示できます。</ErrorBox> : null}
-          {ministries.length ? (
-            <div className="jg-explore-scope">
-              <label>入口の府省
-                <select value={ministries.some((m) => m.id_path === idPath) ? idPath : ""}
-                  onChange={(e) => navigate({ name: "explore", center: e.target.value })}>
-                  <option value="" disabled>グラフ上の対象を探索中</option>
-                  {ministries.map((m) => <option key={m.id_path} value={m.id_path}>{displayName(m)}</option>)}
-                </select>
-              </label>
-              <p className="jg-sm jg-muted">{year}年度の予算集計に現れる府省から選べます。{!center ? "最初は記録された事業が最も多い府省を表示します。" : ""}</p>
-            </div>
-          ) : null}
-          {!unavailable && !idPath && overview.status === "loading" ? <Loading label="探索の入口を読み込み中" /> : null}
-          {!unavailable && !idPath && data ? <Empty>入口となる府省が記録されていません。</Empty> : null}
-          {!unavailable && idPath && detail.status === "loading" ? <Loading label="対象を読み込み中" /> : null}
-          {detail.status === "error" ? <ErrorBox>対象をいま取得できません。ページを再読み込みするか、別の府省を選んでください。</ErrorBox> : null}
-          {idPath && detail.status === "ready" && detail.data === null ? <Empty>この対象は見つかりませんでした。別の府省を選んでください。</Empty> : null}
-          {entity && idPath ? (
-            <>
-              <div className="jg-row jg-row--between">
-                <h2 className="jg-h2">{displayName(entity)}のつながり</h2>
-                <a className="jg-btn" href={routeToHash({ name: "entity", idPath })}>属性・一次資料を詳しく見る →</a>
-              </div>
-              <GraphView key={idPath} center={entity} params={params}
-                onParamsChange={(next) => replaceExploreParams(idPath, next)}
-                onRecenter={(next) => { location.hash = exploreHash(next, { ...params, selected: undefined, types: [], predicates: [] }); }}
-                onUseAsPathStart={(from) => navigate({ name: "path", from })} />
-              <Caveat>この対象から深さ{params.depth}の範囲を表示しています。KG全体ではありません。{params.layout === "organic" ? "点の大きさは取得した関係の本数です。名前を読むには「構造」または表を使えます。" : ""}記録がないことは、現実に関係がないことを意味しません。</Caveat>
-            </>
-          ) : null}
-        </div>
-      </Band>
-      <Band wide sunken ruled><Discovery data={data} /></Band>
-    </>
+    <GraphView
+      frame="full"
+      panel={panel}
+      center={entity}
+      params={params}
+      onParamsChange={(next) => { if (idPath) replaceExploreParams(idPath, next); }}
+      onRecenter={(next) => { location.hash = exploreHash(next, { ...params, selected: undefined, types: [], predicates: [] }); }}
+      onUseAsPathStart={(from) => navigate({ name: "path", from })}
+    />
   );
 }

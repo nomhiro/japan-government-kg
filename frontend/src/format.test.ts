@@ -75,7 +75,7 @@ describe("describePathResult", () => {
     );
     expect(result.kind).toBe("not-found-inconclusive");
     if (result.kind === "not-found-inconclusive") {
-      expect(result.reasons.join("・")).toContain("訪問予算");
+      expect(result.reasons.join("・")).toContain("調べる件数の上限");
     }
   });
 
@@ -94,9 +94,9 @@ describe("describePathResult", () => {
     expect(result.kind).toBe("not-found-inconclusive");
     if (result.kind === "not-found-inconclusive") {
       expect(result.reasons).toHaveLength(3);
-      expect(result.reasons.some((r) => r.includes("訪問予算(400件)"))).toBe(true);
-      expect(result.reasons.some((r) => r.includes("深さ上限(4)"))).toBe(true);
-      expect(result.reasons.some((r) => r.includes("分岐数の上限"))).toBe(true);
+      expect(result.reasons.some((r) => r.includes("調べる件数の上限(400件)"))).toBe(true);
+      expect(result.reasons.some((r) => r.includes("4つ先まで"))).toBe(true);
+      expect(result.reasons.some((r) => r.includes("一部だけを辿りました"))).toBe(true);
     }
   });
 
@@ -116,22 +116,22 @@ describe("neighborhoodStatusText", () => {
   const BASE = { nodeCount: 5, edgeCount: 4, nodesTruncated: false, edgesTruncated: false, fanoutTruncatedCount: 0 };
 
   it("打ち切りが無いとき、件数だけを出し、通知文は一切出ない", () => {
-    expect(neighborhoodStatusText(BASE)).toBe("ノード5件・辺4件");
+    expect(neighborhoodStatusText(BASE)).toBe("記録5件・つながり4件");
   });
 
   it("**核心**: nodes_truncatedが真なら、通知文を含めなければならない", () => {
     const text = neighborhoodStatusText({ ...BASE, nodesTruncated: true });
-    expect(text).toContain("ノード数の上限で一部を省略");
+    expect(text).toContain("記録の数の上限で、一部を省いています");
   });
 
   it("edges_truncatedが真なら、通知文を含めなければならない", () => {
     const text = neighborhoodStatusText({ ...BASE, edgesTruncated: true });
-    expect(text).toContain("エッジ数の上限で一部を省略");
+    expect(text).toContain("つながりの数の上限で、一部を省いています");
   });
 
   it("fanoutTruncatedCountが1件以上なら、件数入りの通知文を含めなければならない(件数を厳密に見る)", () => {
     const text = neighborhoodStatusText({ ...BASE, fanoutTruncatedCount: 3 });
-    expect(text).toContain("3件のノードで分岐数の上限に達しています");
+    expect(text).toContain("3件は、つながりが多いため一部だけを出しています");
   });
 
   it("3種類の打ち切りが同時に真でも、3つの通知文がすべて含まれる(1つに退化しない)", () => {
@@ -143,8 +143,8 @@ describe("neighborhoodStatusText", () => {
       fanoutTruncatedCount: 7,
     });
     expect(text).toBe(
-      "ノード100件・辺200件(ノード数の上限で一部を省略)(エッジ数の上限で一部を省略)" +
-        "。7件のノードで分岐数の上限に達しています(⋯マーク。クリックで続きを見られます)",
+      "記録100件・つながり200件（記録の数の上限で、一部を省いています）（つながりの数の上限で、一部を省いています）" +
+        "。7件は、つながりが多いため一部だけを出しています。選ぶと続きを足せます。",
     );
   });
 });

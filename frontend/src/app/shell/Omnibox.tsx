@@ -17,8 +17,10 @@ const DEBOUNCE_MS = 250;
 /** 候補は少なく出す。全部見たい人は「すべての結果」へ行く。 */
 const SUGGEST_LIMIT = 8;
 
-export function Omnibox(): JSX.Element {
-  const [text, setText] = useState("");
+/** `query` は、いま開いている検索結果の言葉。検索欄はそれを表示し続ける。 */
+export function Omnibox({ query = "" }: { readonly query?: string }): JSX.Element {
+  const [text, setText] = useState(query);
+  useEffect(() => { setText(query); }, [query]);
   const [open, setOpen] = useState(false);
   const q = useDebounced(text.trim(), DEBOUNCE_MS);
   const panelId = useId();
@@ -57,6 +59,8 @@ export function Omnibox(): JSX.Element {
     const trimmed = text.trim();
     if (!trimmed) return;
     close();
+    // 結果の画面に入ったら、候補を開き直さないように検索欄から離れる。
+    inputRef.current?.blur();
     navigate({ name: "search", q: trimmed });
   }
 

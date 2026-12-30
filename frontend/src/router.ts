@@ -23,6 +23,7 @@
 
 export type Route =
   | { name: "top" }
+  | { name: "budget" }
   | { name: "search"; q: string }
   | { name: "explore"; center?: string }
   | { name: "entity"; idPath: string }
@@ -83,6 +84,9 @@ export function parseHash(hash: string): Route {
     const q = parseQuery(query);
     return { name: "path", from: q.from, to: q.to };
   }
+  if (segments[0] === "budget") {
+    return { name: "budget" };
+  }
   if (segments[0] === "chat") {
     return { name: "chat" };
   }
@@ -109,6 +113,8 @@ export function routeToHash(route: Route): string {
       return `#/entity/${route.idPath}`;
     case "path":
       return `#/path?${buildQuery({ from: route.from, to: route.to })}`;
+    case "budget":
+      return "#/budget";
     case "chat":
       return "#/chat";
     case "data":
@@ -195,10 +201,14 @@ export function parseGraphParams(
 }
 
 /** エンティティ画面のハッシュを、グラフの状態つきで組み立てる。 */
-export function entityHash(idPath: string, params: GraphParams): string {
+export function entityHash(
+  idPath: string,
+  params: GraphParams,
+  defaultLayout: GraphLayout = DEFAULT_GRAPH_PARAMS.layout,
+): string {
   const q = buildQuery({
     d: params.depth === DEFAULT_GRAPH_PARAMS.depth ? undefined : String(params.depth),
-    lay: params.layout === DEFAULT_GRAPH_PARAMS.layout ? undefined : params.layout,
+    lay: params.layout === defaultLayout ? undefined : params.layout,
     ax: params.axes.length > 0 ? params.axes.join(",") : undefined,
     sel: params.selected,
     types: params.types?.length ? params.types.join(",") : undefined,
@@ -252,8 +262,8 @@ export function replaceSearchGraphParams(q: string, params: GraphParams): void {
  * グラフの状態だけを差し替える(履歴を積まない)。
  * 深さや絞り込みの操作で「戻る」が使い物にならなくなるのを避ける。
  */
-export function replaceGraphParams(idPath: string, params: GraphParams): void {
-  const next = entityHash(idPath, params);
+export function replaceGraphParams(idPath: string, params: GraphParams, defaultLayout?: GraphLayout): void {
+  const next = entityHash(idPath, params, defaultLayout);
   if (next === location.hash) return;
   history.replaceState(null, "", next);
   // replaceState は hashchange を発火しない。購読側(useRoute/useGraphParams)に
@@ -261,8 +271,38 @@ export function replaceGraphParams(idPath: string, params: GraphParams): void {
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
+/**
+ * 探索の並べ方の既定。**点と線にする(裁定B136)。**
+ *
+ * B115は、点と線では名前が隠れるので「構造」を既定にしていた。B136で、名前を
+ * 重ならない所に置き、拡大すると増えるようにしたので、理由がなくなった。
+ */
+export const EXPLORE_DEFAULT_LAYOUT: GraphLayout = "organic";
+
+/** トップの地図の状態。テーマと、選んだ府省・場所。 */
+export interface TopParams {
+  readonly theme?: string;
+  readonly selected?: string;
+}
+
+export function parseTopParams(hash: string): TopParams {
+  const q = parseQuery(splitHash(hash).query);
+  return { theme: q.theme || undefined, selected: q.sel || undefined };
+}
+
+export function topHash(params: TopParams): string {
+  const q = buildQuery({ theme: params.theme, sel: params.selected });
+  return q ? `#/?${q}` : "#/";
+}
+
+export function replaceTopParams(params: TopParams): void {
+  const next = topHash(params);
+  if (next === location.hash) return;
+  history.replaceState(null, "", next);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
 /** 中心はクエリ値として一度だけエンコードする。 */
-export const EXPLORE_DEFAULT_LAYOUT: GraphLayout = "graph";
 
 export function exploreHash(center: string | undefined, params: GraphParams): string {
   const q = buildQuery({

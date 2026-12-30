@@ -54,7 +54,7 @@ export function EntityPicker({
     return (
       <div className="jg-picker">
         <span className="jg-eyebrow">{label}</span>
-        <p className="jg-sm jg-muted">解決中…</p>
+        <p className="jg-sm jg-muted">読み込み中…</p>
       </div>
     );
   }

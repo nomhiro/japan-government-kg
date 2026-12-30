@@ -122,7 +122,7 @@ export function MinistryTreemap({ ministries, fiscalYear, sources }: MinistryTre
             const showLabel = fitsLabel(r.width, r.height, name);
             const showAmount = showLabel && fitsAmount(r.width, r.height, amountText);
             return (
-              <g key={r.id} className="jg-treemap__tile">
+              <g key={r.id} className="jg-treemap__tile" data-strong={opacity >= 0.6}>
                 <rect
                   x={r.x}
                   y={r.y}

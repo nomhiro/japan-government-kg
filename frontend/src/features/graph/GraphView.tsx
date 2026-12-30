@@ -1,11 +1,14 @@
-// レーン流れ図(裁定B106)。公開部品——`GraphViewProps`だけが外との境界で、
-// レイアウトの計算(`layout-lanes.ts`/`layout-graph.ts`)・モデルの合成
-// (`graph-model.ts`)は内部に隠す。
+// つながりの図(裁定B106・B136)。公開部品——`GraphViewProps`だけが外との境界で、
+// レイアウトの計算(`layout-*.ts`)・モデルの合成(`graph-model.ts`)・視点の操作
+// (`../map/`)は内部に隠す。
 //
-// **SVGで描く(Sigma.jsを使わない)。** ノード数はAPIの上限で最大500と
-// 小さく、SVGなら実テキストなので選択・検索・読み上げができ、hover/click が
-// 通常のDOMイベントになる——canvasのpickingバッファに乗らずクリックが
-// 発火しない欠陥の型が構造的に消える(裁定B93)。
+// **SVGで描く。** ノード数はAPIの上限で最大500と小さく、SVGなら実テキストなので
+// 選択・検索・読み上げができ、hover/click が通常のDOMイベントになる——canvasの
+// pickingバッファに乗らずクリックが発火しない欠陥の型が構造的に消える(裁定B93)。
+//
+// **図が画面の主役で、操作と詳細は図の上に浮かべる(裁定B136)。** 以前は操作・
+// 絞り込み・説明を図の上に積んでいて、1440×900でも図が画面の下半分にしか
+// 見えなかった。
 import {
   useCallback,
   useEffect,
@@ -13,20 +16,25 @@ import {
   useRef,
   useState,
   type JSX,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { entityDetail, neighborhood, type EntityDetailResponse } from "../../api/client";
 import { ENTITY_RELATIONSHIPS_LIMIT, NEIGHBORHOOD_DEPTH } from "../../api/limits";
 import { useApiQuery } from "../../api/useApiQuery";
 import { Empty, ErrorBox, Loading, SourceNote } from "../../components/ui";
-import type { NeighborhoodStatus } from "../../format";
+import { neighborhoodStatusText, type NeighborhoodStatus } from "../../format";
 import { predicateLabel, typeLabel } from "../../labels";
 import { ASIDE_LANE, axisColorVar } from "../../lib/ontology-view";
 import { navigate, type GraphLayout } from "../../router";
 import { GraphTable } from "./GraphTable";
-import { GraphToolbar } from "./GraphToolbar";
+import { AxisChips, GraphDock } from "./GraphToolbar";
 import { GraphFilters } from "./GraphFilters";
+import { cameraAt, cameraToFit, cameraToFitWidth, isInOpenArea, viewBoxOf, zoomBucket, type Size } from "../map/camera";
+import { mapInsets, useStacked, WIDE_MIN } from "../map/insets";
+import { labelAnchor, placeLabels, shortenDistinct, type LabelRequest, type LabelSide } from "../map/labels";
+import { CloseButton, MapCard, ZoomControls } from "../map/MapParts";
+import { useMapCamera } from "../map/useMapCamera";
 import { filterGraph } from "./graph-filter";
 import {
   buildGraphModel,
@@ -42,58 +50,72 @@ import "./graph.css";
 import { Inspector } from "./Inspector";
 import { CARD_H, CARD_W, GAP_Y, HEADER_H, MARGIN_TOP } from "./layout-lanes";
 import { layoutGraph } from "./layout-graph";
-import { labelOffsets, layoutOrganic } from "./layout-organic";
+import { layoutOrganic } from "./layout-organic";
 import { layoutLanes } from "./layout-lanes";
 import type { GraphLayoutResult, GraphViewProps, PlacedNode } from "./types";
 
 const LABEL_MAX_CHARS = 12;
-/** 円のラベルの最大文字数。カードより短い(枠が無いので隣と衝突しやすい)。 */
-const DOT_LABEL_MAX_CHARS = 14;
-/** この次数以上の円にはラベルを出す(ハブに名前を付ける)。 */
-const DOT_LABEL_MIN_DEGREE = 2;
+/** 点の名前の最大文字数。全文は選んだときのカードと title が持つ。 */
+const DOT_LABEL_MAX_CHARS = 16;
+const DOT_LABEL_SIZE = 12;
+const HUB_LABEL_SIZE = 14;
+/** この本数以上つながる点を「拠点」として、名前を大きく先に置く。 */
+const HUB_MIN_DEGREE = 4;
+/** 点の配置を最初に見せるときの倍率の上限。 */
+const DOT_FIT_MAX_K = 1.5;
 const EMPTY_LAYOUT: GraphLayoutResult = { nodes: [], edges: [], lanes: [], width: 0, height: 0 };
 const EMPTY_IDS: ReadonlySet<string> = new Set<string>();
 const VIEWBOX_PAD = 24;
-const MIN_VIEWBOX = 80;
+/** 角の丸い四角で描く型。事業と同じ「何を」の軸なので、色では見分けられない。 */
+const SQUARE_TYPES: ReadonlySet<string> = new Set(["Law", "LawRevision"]);
 
-interface ViewBox {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
+/** 拡大したとき、点は図ほどには大きくしない(名前を置く場所を空ける)。 */
+function dotScale(k: number): number {
+  return k > 1 ? k ** -0.6 : 1;
+}
+
+function isKeyboardFocus(el: Element): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return false;
+  }
 }
 
 export function GraphView(props: GraphViewProps): JSX.Element {
-  const { center, params, onParamsChange, onRecenter, onUseAsPathStart, supplied, showDepth = true } = props;
+  const { center, waiting, params, onParamsChange, onRecenter, onUseAsPathStart, supplied, showDepth = true, frame = "inline", panel } = props;
 
   // --- 展開・折り畳みの状態(このコンポーネントだけが持つ。URLには載せない) ---
   const [expandedLanes, setExpandedLanes] = useState<ReadonlySet<string>>(new Set());
   const [expandedTypes, setExpandedTypes] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
   const [detailsCache, setDetailsCache] = useState<Readonly<Record<string, EntityDetailResponse>>>({});
   const [showTable, setShowTable] = useState(false);
-  const [manualViewBox, setManualViewBox] = useState<ViewBox | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [hoveredEdgeKey, setHoveredEdgeKey] = useState<string | null>(null);
   const [selectedEdgeKey, setSelectedEdgeKey] = useState<string | null>(null);
 
+  // 視点の操作は下で作るが、対象が変わったときの初期化はここでまとめて行う。
+  const resetCameraRef = useRef<() => void>(() => {});
+  const resetCamera = useCallback(() => resetCameraRef.current(), []);
+
   useEffect(() => {
     setExpandedLanes(new Set());
     setExpandedTypes({});
-    setDetailsCache({});
     setShowTable(false);
-    setManualViewBox(null);
+    resetCamera();
     setHoveredId(null);
     setHoveredEdgeKey(null);
     setSelectedEdgeKey(null);
-  }, [center.id_path, supplied?.raw]);
+  }, [center?.id_path, supplied?.raw, resetCamera]);
 
   // --- データ取得 -----------------------------------------------------------
   // **外からグラフを与えられたら取りに行かない**(裁定B109)。
   // `key` が null のとき `useApiQuery` は `{status:"ready", data: undefined}`
   // を返す——読み込み中・エラー・「近傍が見つからない」のどの分岐にも
   // 入らないので、下の描画はそのまま供給されたモデルを使う。
-  const nbhdKey = supplied ? null : `${center.id_path}|${params.depth}`;
-  const nbhdQuery = useApiQuery(nbhdKey, () => neighborhood(center.id_path, { depth: params.depth }));
+  const nbhdKey = supplied || !center ? null : `${center.id_path}|${params.depth}`;
+  const nbhdQuery = useApiQuery(nbhdKey, () => neighborhood(center!.id_path, { depth: params.depth }));
+  const hasSubject = Boolean(supplied || center);
 
   const selectedIdPath = params.selected ?? null;
   useEffect(() => { setSelectedEdgeKey(null); }, [selectedIdPath]);
@@ -150,7 +172,9 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     });
   }, [supplied, nbhdQuery.data, additions, hasMoreOverrides]);
 
-  const visibleModel = useMemo(() => model ? filterGraph(model, params) : null, [model, params.types, params.predicates]);
+  // URLから読むたびに新しい配列になるので、中身で比べる。
+  const filterKey = `${(params.types ?? []).join(",")}|${(params.predicates ?? []).join(",")}`;
+  const visibleModel = useMemo(() => model ? filterGraph(model, params) : null, [model, filterKey]);
   const graphs = useMemo(() => Object.assign({}, nbhdQuery.data?.graphs, supplied?.graphs,
     ...Object.values(detailsCache).map((d) => d.graphs)), [nbhdQuery.data, supplied?.graphs, detailsCache]);
   const selectedEdge = visibleModel?.edges.find((e) => e.key === selectedEdgeKey);
@@ -185,29 +209,91 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   }, [visibleModel, params.layout, expandedLanes, emphasizedIds, params.selected]);
 
   const nodeById = useMemo(() => new Map(layoutResult.nodes.map((n) => [n.id, n])), [layoutResult.nodes]);
-  useEffect(() => { setManualViewBox(null); }, [params.layout, params.types, params.predicates]);
-  // 名前検索・選択で見つけた点を可視範囲へ移す。選択中の点を画面外に置かない。
+  const isDots = params.layout === "organic";
+
+  // --- 視点 ---------------------------------------------------------------------
+  const shownNode = layoutResult.nodes.find((n) => n.idPath === params.selected);
+  // 実際にカードを描くときだけ真にする(選んだ物が図に無ければ、カードは出ない)。
+  const hasCard = Boolean(panel) || Boolean(shownNode) || Boolean(selectedEdge);
+  const hasPanel = Boolean(panel);
+  const stacked = useStacked() && frame === "full";
+  const bounds = useMemo(
+    () => ({
+      x: -VIEWBOX_PAD,
+      y: -VIEWBOX_PAD,
+      w: layoutResult.width + VIEWBOX_PAD * 2,
+      h: layoutResult.height + VIEWBOX_PAD * 2,
+    }),
+    [layoutResult.width, layoutResult.height],
+  );
+  // 点は全体を収める(俯瞰のための配置)。カードは文字が読めることを先にして、
+  // 幅だけを合わせる(全体は「全体をフィット」で見られる)。
+  const home = useCallback(
+    (size: Size) => {
+      // 選んだときに出るカードの分は見ない。見ると、選んだだけで図が横へ跳ぶ。
+      const insets = mapInsets(size, frame, hasPanel, stacked);
+      return isDots ? cameraToFit(bounds, size, insets, DOT_FIT_MAX_K) : cameraToFitWidth(bounds, size, insets);
+    },
+    [bounds, frame, hasPanel, stacked, isDots],
+  );
+  const map = useMapCamera({ home, wheel: frame === "full" && !stacked ? "zoom" : "modifier" });
+  const { size, camera, flyTo, zoomBy, wasDrag } = map;
+  resetCameraRef.current = map.reset;
+  const insets = mapInsets(size, frame, hasCard, stacked);
+  const viewBox = viewBoxOf(camera, size);
+  const bucket = zoomBucket(camera.k);
+
+  useEffect(() => { resetCamera(); }, [params.layout, filterKey, resetCamera]);
+  // 選んだ点が画面の外やカードの下にあるときだけ寄る。見えている点を選んで
+  // 図が動くと、どこを見ていたか分からなくなる。
+  const showPoint = useCallback((point: { x: number; y: number }) => {
+    if (!isInOpenArea(point, camera, size, insets)) flyTo(cameraAt(point, camera.k, size, insets));
+  }, [camera, size, insets, flyTo]);
+  const showPointRef = useRef(showPoint);
+  showPointRef.current = showPoint;
+  const shownX = shownNode && shownNode.x + shownNode.w / 2;
+  const shownY = shownNode && shownNode.y + shownNode.h / 2;
+  // 選択・並べ方・その点の位置が変わったときだけ寄る。詳細が届くなどで配列が
+  // 作り直されるたびに寄ると、利用者が動かした視点を引き戻す。
   useEffect(() => {
-    const n = layoutResult.nodes.find((n) => n.idPath === params.selected);
-    if (!n) return;
-    setManualViewBox((prev) => {
-      const base = prev ?? defaultViewBox;
-      return { ...base, x: n.x + n.w / 2 - base.w / 2, y: n.y + n.h / 2 - base.h / 2 };
+    if (map.measured && shownX !== undefined && shownY !== undefined) showPointRef.current({ x: shownX, y: shownY });
+  }, [map.measured, params.selected, params.layout, shownX, shownY]);
+
+  // --- 点の名前 -------------------------------------------------------------------
+  const labelRequests: readonly LabelRequest[] = useMemo(() => {
+    if (!isDots) return [];
+    const scale = bucket * dotScale(bucket);
+    const names = shortenDistinct(layoutResult.nodes.map(displayLabel), DOT_LABEL_MAX_CHARS);
+    return layoutResult.nodes.map((n, i) => {
+      const cx = n.x + n.w / 2;
+      const cy = n.y + n.h / 2;
+      const hub = n.degree >= HUB_MIN_DEGREE;
+      // つながる相手の反対側に名前を置く(線の上に文字を重ねない)。
+      let pull = 0;
+      for (const id of adjacency.get(n.id) ?? []) {
+        const o = nodeById.get(id);
+        if (o) pull += Math.sign(o.x + o.w / 2 - cx);
+      }
+      const sides: readonly LabelSide[] = hub
+        ? ["below", "above", "right", "left"]
+        : pull > 0
+          ? ["left", "below", "above", "right"]
+          : ["right", "below", "above", "left"];
+      return {
+        id: n.id,
+        text: names[i]!,
+        x: cx,
+        y: cy,
+        r: (n.w / 2) * scale,
+        fontSize: hub ? HUB_LABEL_SIZE : DOT_LABEL_SIZE,
+        priority: (n.id === model?.centerId ? 1000 : 0) + (emphasizedIds.has(n.id) ? 100 : 0) + n.degree,
+        sides,
+      };
     });
-  }, [params.selected, params.layout, layoutResult.nodes]);
-
-  // 円のラベルの縦逃がし(裁定B114)。**ホバーや選択で増える分は入れない**
-  // ——毎回全部のずれが動くと、読んでいる最中に文字が跳ねる。
-  const dotLabelOffsets = useMemo(() => {
-    if (layoutResult.nodes.every((n) => n.shape !== "dot")) return new Map<string, number>();
-    const labelled = new Set(
-      layoutResult.nodes
-        .filter((n) => n.degree >= DOT_LABEL_MIN_DEGREE || emphasizedIds.has(n.id) || n.id === model?.centerId)
-        .map((n) => n.id),
-    );
-    return labelOffsets(layoutResult.nodes, labelled);
-  }, [layoutResult.nodes, emphasizedIds, model?.centerId]);
-
+  }, [isDots, layoutResult.nodes, adjacency, nodeById, emphasizedIds, model?.centerId, bucket]);
+  const labelById = useMemo(() => new Map(labelRequests.map((r) => [r.id, r])), [labelRequests]);
+  const placedLabels = useMemo(() => placeLabels(labelRequests, labelRequests, bucket), [labelRequests, bucket]);
+  const hiddenLabelCount = labelRequests.length - placedLabels.size;
 
   // --- 状態行(グラフ自身から数える。裁定B93) ---------------------------------
   const status: NeighborhoodStatus = useMemo(
@@ -287,109 +373,8 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     [onParamsChange, params],
   );
 
-  // --- ズーム・パン(SVGのviewBoxを直接操作) -------------------------------------
-  //
-  // **既定は「幅に合わせる。ただし縮小だけ」。全体を収めない。**
-  // 全体を収める(高さにも合わせる)と、1レーンに25枚のカードが縦に並ぶ実データで
-  // 0.5倍程度まで縮み、**カードの文字が読めなくなる**(実ブラウザで確認した)。
-  // 読めることを収まることより優先し、縦はスクロール/パンで辿る。
-  // 利用者が「フィット」を押したときだけ全体を収める(下の fitAllViewBox)。
-  const [svgSize, setSvgSize] = useState({ w: 1000, h: 600 });
-  useEffect(() => {
-    const el = svgRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = (w: number, h: number) => {
-      if (w > 0 && h > 0) setSvgSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-    };
-    // 初回は自分で測る。ResizeObserver は最初の1回も呼ぶが、
-    // 呼ばれる前の1フレームを既定値(1000x600)で描くと器と縦横比が食い違い、
-    // preserveAspectRatio="xMidYMid meet" が内容を上下中央に寄せてしまう
-    // (実ブラウザで、グラフが器の下寄りに描かれる形で現れた)。
-    const rect = el.getBoundingClientRect();
-    measure(rect.width, rect.height);
-    const ro = new ResizeObserver((entries) => {
-      const r = entries[0]?.contentRect;
-      if (r) measure(r.width, r.height);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-    // **model を依存に入れる。** SVGは model が来てから初めてマウントされるので、
-    // 依存を空にすると svgRef.current が null のまま一度も観測されない
-    // (これで実際に上の症状が出た)。
-  }, [model]);
-
-  const contentW = layoutResult.width + VIEWBOX_PAD * 2;
-  const contentH = layoutResult.height + VIEWBOX_PAD * 2;
-
-  /** 既定の見え方。viewBoxの縦横比は器に揃えるので、余白(letterbox)は出ない。 */
-  const defaultViewBox: ViewBox = useMemo(() => {
-    const scale = Math.min(svgSize.w / Math.max(contentW, 1), 1);
-    return {
-      x: -VIEWBOX_PAD,
-      y: -VIEWBOX_PAD,
-      w: Math.max(svgSize.w / scale, MIN_VIEWBOX),
-      h: Math.max(svgSize.h / scale, MIN_VIEWBOX),
-    };
-  }, [contentW, svgSize.w, svgSize.h]);
-
-  /** 「フィット」ボタン用。全体を1画面に収める(縮小を許す)。 */
-  const fitAllViewBox: ViewBox = useMemo(
-    () => ({
-      x: -VIEWBOX_PAD,
-      y: -VIEWBOX_PAD,
-      w: Math.max(contentW, MIN_VIEWBOX),
-      h: Math.max(contentH, MIN_VIEWBOX),
-    }),
-    [contentW, contentH],
-  );
-
-  const fitViewBox = defaultViewBox;
-  const viewBox = manualViewBox ?? defaultViewBox;
-
-  const zoomBy = useCallback(
-    (factor: number) => {
-      setManualViewBox((prev) => {
-        const base = prev ?? fitViewBox;
-        const cx = base.x + base.w / 2;
-        const cy = base.y + base.h / 2;
-        const w = Math.max(base.w * factor, MIN_VIEWBOX);
-        const h = Math.max(base.h * factor, MIN_VIEWBOX);
-        return { x: cx - w / 2, y: cy - h / 2, w, h };
-      });
-    },
-    [fitViewBox],
-  );
-
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{ startX: number; startY: number; base: ViewBox } | null>(null);
-  const suppressClickRef = useRef(false);
-
-  const handlePointerDown = useCallback(
-    (e: ReactPointerEvent<SVGSVGElement>) => {
-      if (e.target !== e.currentTarget && !(e.target as Element).classList?.contains("jg-graph-svg-bg")) return;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      suppressClickRef.current = false;
-      dragRef.current = { startX: e.clientX, startY: e.clientY, base: manualViewBox ?? fitViewBox };
-    },
-    [manualViewBox, fitViewBox],
-  );
-  const handlePointerMove = useCallback((e: ReactPointerEvent<SVGSVGElement>) => {
-    const d = dragRef.current;
-    if (!d || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    if (Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 4) suppressClickRef.current = true;
-    const dx = ((e.clientX - d.startX) * d.base.w) / rect.width;
-    const dy = ((e.clientY - d.startY) * d.base.h) / rect.height;
-    setManualViewBox({ x: d.base.x - dx, y: d.base.y - dy, w: d.base.w, h: d.base.h });
-  }, []);
-  const handlePointerUp = useCallback(() => {
-    dragRef.current = null;
-  }, []);
-
   const handleSvgClick = useCallback(
     (e: { target: EventTarget | null; currentTarget: EventTarget | null }) => {
-      if (suppressClickRef.current) { suppressClickRef.current = false; return; }
       if (e.target === e.currentTarget || (e.target as Element).classList?.contains("jg-graph-svg-bg")) setSelected(undefined);
     },
     [setSelected],
@@ -407,9 +392,300 @@ export function GraphView(props: GraphViewProps): JSX.Element {
 
   const axisFilterActive = params.axes.length > 0;
 
+  // --- 描く ---------------------------------------------------------------------
+  // **視点が動くだけの描き直しでは作り直さない。** ドラッグのたびに数百個の
+  // 要素を作り直すと引っかかる。倍率に合わせる分は CSS の変数で動かす。
+  const scene = useMemo(() => {
+    if (!model) return null;
+    return (
+      <>
+        {params.layout === "lanes"
+          ? layoutResult.lanes.map((band) => (
+              <text key={band.key} className="jg-graph-lane-title" x={band.x + band.w / 2} y={16} textAnchor="middle">
+                {band.title}({band.count}件)
+              </text>
+            ))
+          : null}
+
+        {params.layout === "lanes"
+          ? layoutResult.lanes.map((band) => {
+              const shownCount = layoutResult.nodes.filter((n) => n.laneKey === band.key).length;
+              if (shownCount >= band.count) return null;
+              const y = MARGIN_TOP + HEADER_H + shownCount * (CARD_H + GAP_Y);
+              const remaining = band.count - shownCount;
+              return (
+                <g
+                  key={`${band.key}-more`}
+                  transform={`translate(${band.x},${y})`}
+                  className="jg-graph-node jg-graph-node--more"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${band.title}の残り${remaining}件を表示する`}
+                  onClick={() => { if (!wasDrag()) handleExpandLane(band.key); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleExpandLane(band.key);
+                    }
+                  }}
+                >
+                  <rect width={CARD_W} height={CARD_H} rx={10} />
+                  <text x={CARD_W / 2} y={22} textAnchor="middle">
+                    +{remaining}件
+                  </text>
+                </g>
+              );
+            })
+          : null}
+
+        {(() => {
+          if (params.layout !== "lanes") return null;
+          const asideNodes = layoutResult.nodes.filter((n) => n.laneKey === ASIDE_LANE.key);
+          if (asideNodes.length === 0) return null;
+          const top = Math.min(...asideNodes.map((n) => n.y));
+          return (
+            <g>
+              <line className="jg-graph-aside-divider" x1={0} y1={top - 20} x2={layoutResult.width} y2={top - 20} />
+              <text className="jg-graph-lane-title" x={12} y={top - 6}>
+                その他
+              </text>
+            </g>
+          );
+        })()}
+
+        <g className="jg-graph-edges">
+          {layoutResult.edges.map((e) => {
+            const s = nodeById.get(e.source);
+            const t = nodeById.get(e.target);
+            if (!s || !t) return null;
+            const touchesHovered = hoveredId ? e.source === hoveredId || e.target === hoveredId : false;
+            const touchesSelected = e.source === selectedNode?.id || e.target === selectedNode?.id;
+            const active = e.key === hoveredEdgeKey || touchesHovered || selectedEdgeKey === e.key;
+            const dim = hoveredId ? !touchesHovered : false;
+            const midX = (s.x + s.w / 2 + t.x + t.w / 2) / 2;
+            const midY = (s.y + s.h / 2 + t.y + t.h / 2) / 2;
+            // 点どうしは中心から中心へ引き、点の下に敷く(拡大で点だけ小さく
+            // しても隙間が空かない)。向きの矢印は、見ている線にだけ付ける。
+            const straight = isDots && !e.d.includes("Q");
+            const d = straight ? `M ${s.x + s.w / 2} ${s.y + s.h / 2} L ${t.x + t.w / 2} ${t.y + t.h / 2}` : e.d;
+            return (
+              <g key={e.key} className={`jg-graph-edge${dim ? " is-dim" : ""}${active || touchesSelected ? " is-active" : ""}`} role="button" tabIndex={0}
+                aria-label={`${displayLabel(s)} → ${predicateLabel(e.predicate)} → ${displayLabel(t)}`}
+                aria-pressed={selectedEdgeKey === e.key}
+                onClick={() => { if (!wasDrag()) setSelectedEdgeKey((k) => k === e.key ? null : e.key); }}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEdgeKey((k) => k === e.key ? null : e.key); } }}
+                onFocus={(event) => { setHoveredEdgeKey(e.key); if (isKeyboardFocus(event.currentTarget)) showPointRef.current({ x: midX, y: midY }); }} onBlur={() => setHoveredEdgeKey(null)}
+                onMouseEnter={() => setHoveredEdgeKey(e.key)} onMouseLeave={() => setHoveredEdgeKey(null)}>
+                <path d={d} className="jg-graph-edge__hit" />
+                <path d={d} className="jg-graph-edge__path" />
+                {!isDots || active ? <path d={e.d} className="jg-graph-edge__arrow" markerEnd="url(#jg-arrow)" /> : null}
+                {active || touchesSelected ? (
+                  <g className="jg-graph-fixed" style={{ transform: `translate(${midX}px, ${midY}px) scale(var(--inv))` }}>
+                    <text className="jg-graph-edge__label" textAnchor="middle" y={4}>
+                      {predicateLabel(e.predicate)}
+                    </text>
+                  </g>
+                ) : null}
+              </g>
+            );
+          })}
+        </g>
+
+        <g className="jg-graph-nodes">
+          {layoutResult.nodes.map((n) => {
+            const isEmphasized = n.id === model.centerId || emphasizedIds.has(n.id);
+            const isSelected = n.idPath === params.selected;
+            const isHovered = n.id === hoveredId;
+            const isNeighborOfHover = hoveredId ? adjacency.get(hoveredId)?.has(n.id) ?? false : false;
+            const passesAxisFilter = !axisFilterActive || (n.axis !== undefined && params.axes.includes(n.axis));
+            const dim = hoveredId ? !(isHovered || isNeighborOfHover) : !passesAxisFilter;
+            const isDot = n.shape === "dot";
+            const full = displayLabel(n);
+            const r = n.w / 2;
+            const label = labelById.get(n.id);
+            const placed = placedLabels.get(n.id);
+            const side = placed?.side ?? (isHovered || isSelected ? label?.sides?.[0] ?? "right" : null);
+            const anchor = label && side ? labelAnchor(side, label.r, label.fontSize) : null;
+            return (
+              <g
+                key={n.id}
+                transform={isDot ? `translate(${n.x + r},${n.y + r})` : `translate(${n.x},${n.y})`}
+                className={[
+                  "jg-graph-node",
+                  isEmphasized ? "is-center" : "",
+                  // 検索の図では、見つかった物を塗り、つながる相手を白抜きにする。
+                  supplied?.emphasizedIds && !isEmphasized ? "is-context" : "",
+                  isSelected ? "is-selected" : "",
+                  isHovered ? "is-hovered" : "",
+                  dim ? "is-dim" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`${typeLabel(n.type)}: ${full}`}
+                onClick={() => { if (!wasDrag()) handleNodeClick(n); }}
+                onKeyDown={(e) => handleNodeKeyDown(e, n)}
+                onMouseEnter={() => setHoveredId(n.id)}
+                onFocus={(e) => { setHoveredId(n.id); if (isKeyboardFocus(e.currentTarget)) showPointRef.current({ x: n.x + n.w / 2, y: n.y + n.h / 2 }); }}
+                onBlur={() => setHoveredId(null)}
+                onMouseLeave={() => setHoveredId((h) => (h === n.id ? null : h))}
+              >
+                <title>{full}</title>
+                {isDot ? (
+                  <>
+                    <g className="jg-graph-shape" style={{ "--c": axisColorVar(n.axis) } as CSSProperties}>
+                      <circle className="jg-graph-node__halo" r={r + 7} />
+                      {n.hasMore ? <circle className="jg-graph-node__more-ring" r={r + 4} /> : null}
+                      {SQUARE_TYPES.has(n.type) ? (
+                        <rect className="jg-graph-node__dot" x={-r * 0.86} y={-r * 0.86} width={r * 1.72} height={r * 1.72} rx={r * 0.38} />
+                      ) : (
+                        <circle className="jg-graph-node__dot" r={r} />
+                      )}
+                    </g>
+                    {anchor && label ? (
+                      <g className="jg-graph-fixed" style={{ transform: "scale(var(--inv))" }}>
+                        <text
+                          className="jg-graph-node__dot-label"
+                          x={anchor.x}
+                          y={anchor.y}
+                          textAnchor={anchor.textAnchor}
+                          style={{ fontSize: label.fontSize }}
+                          data-hub={label.fontSize === HUB_LABEL_SIZE}
+                        >
+                          {label.text}
+                        </text>
+                      </g>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <rect className="jg-graph-node__card" width={n.w} height={n.h} rx={10} />
+                    <circle className="jg-graph-node__mark" cx={14} cy={n.h / 2} r={4.5} style={{ fill: axisColorVar(n.axis) }} />
+                    <text className="jg-graph-node__label" x={26} y={16}>
+                      {truncateForWidth(full, LABEL_MAX_CHARS).text}
+                    </text>
+                    <text className="jg-graph-node__type" x={26} y={29}>
+                      {typeLabel(n.type)}
+                    </text>
+                    {n.hasMore ? (
+                      <text className="jg-graph-node__more" x={n.w - 10} y={16} textAnchor="end">
+                        ⋯
+                      </text>
+                    ) : null}
+                  </>
+                )}
+                {isEmphasized && !isDot ? (
+                  <text className="jg-graph-node__center-tag" x={n.w} y={-6} textAnchor="end">
+                    {emphasisTag}
+                  </text>
+                ) : null}
+              </g>
+            );
+          })}
+        </g>
+      </>
+    );
+  }, [
+    model, params.layout, params.selected, params.axes, layoutResult, nodeById, adjacency, emphasizedIds, emphasisTag,
+    supplied?.emphasizedIds, hoveredId, hoveredEdgeKey, selectedEdgeKey, selectedNode, axisFilterActive, isDots,
+    labelById, placedLabels, handleExpandLane, handleNodeClick, handleNodeKeyDown, wasDrag,
+  ]);
+
+  const presentAxes = model ? [...new Set(model.nodes.map((n) => n.axis).filter((a): a is string => !!a))] : [];
+  const note = [
+    status.fanoutTruncatedCount > 0
+      ? isDots ? "続きがあるのは、点線の輪が付いた点です。" : "続きがあるのは、「⋯」の印が付いた記録です。"
+      : "",
+    model && visibleModel && visibleModel !== model
+      ? `絞り込み後: ${visibleModel.nodes.length}点・${visibleModel.edges.length}関係（起点を含む）。`
+      : "",
+    hiddenLabelCount > 0 ? `名前を出していない点が${hiddenLabelCount}件あります。拡大するか、点を選ぶと出ます。` : "",
+  ].filter(Boolean).join(" ");
+  // 狭い画面では操作の列に文を置く高さが無いので、カードの中へ移す。
+  // **消さない**——省いた物があることは、どの大きさの画面でも言う(裁定B82)。
+  const notesInCard = size.w < WIDE_MIN && hasCard;
+  const notes = (
+    <div className="jg-dock__notes">
+      <p role="status">{neighborhoodStatusText(status)}</p>
+      {note ? <p>{note}</p> : null}
+    </div>
+  );
+  const svgStyle = { "--inv": 1 / camera.k, "--dot": dotScale(camera.k) } as CSSProperties;
+
+  const edgeCard = selectedEdge ? (
+    <aside className="jg-graph-inspector" aria-label="関係の出典">
+      <div className="jg-graph-inspector__head">
+        <h2 className="jg-graph-inspector__title">{predicateLabel(selectedEdge.predicate)}</h2>
+        <CloseButton label="関係の出典を閉じる" onClick={() => setSelectedEdgeKey(null)} />
+      </div>
+      <p>
+        {displayLabel(modelNodeById.get(selectedEdge.source)!)} の{predicateLabel(selectedEdge.predicate)}は、
+        {displayLabel(modelNodeById.get(selectedEdge.target)!)} です。
+      </p>
+      <SourceNote graphs={graphs[selectedEdge.graph] ? graphs : { [selectedEdge.graph]: { graph: selectedEdge.graph, available: false, source: "", fetched_on: "", license: "" } }} onlyGraphs={[selectedEdge.graph]} />
+      <p className="jg-xs jg-muted jg-graph-uri">記録グラフ: {selectedEdge.graph}</p>
+    </aside>
+  ) : null;
+  const nodeCard = selectedNode && !edgeCard ? (
+    <Inspector
+      node={selectedNode}
+      isCenter={isCenterSelected}
+      detail={detailQuery}
+      expandedTypes={selectedExpandedTypes}
+      onExpandType={handleExpandType}
+      onRecenter={onRecenter}
+      onOpenDetail={handleOpenDetail}
+      onUseAsPathStart={onUseAsPathStart}
+      onClose={() => setSelected(undefined)}
+    />
+  ) : null;
+  const detailCard = edgeCard ?? nodeCard;
+  const detailInfo = selectedEdge
+    ? { key: selectedEdge.key, label: predicateLabel(selectedEdge.predicate) }
+    : selectedNode ? { key: selectedNode.id, label: displayLabel(selectedNode) } : null;
+
+  // 開いている物を、上にある順に1つずつ閉じる。
+  const handleEscape = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape") return;
+    const open = e.currentTarget.querySelector<HTMLDetailsElement>(".jg-pop[open]");
+    if (open) {
+      open.open = false;
+      open.querySelector("summary")?.focus();
+    } else if (showTable) setShowTable(false);
+    else if (selectedEdgeKey !== null) setSelectedEdgeKey(null);
+    else if (params.selected) setSelected(undefined);
+  };
+
   return (
-    <div className="jg-graph-view">
-      <GraphToolbar
+    <div className={`jg-graph-view jg-graph-view--${frame}`} data-card={hasCard} onKeyDown={handleEscape}>
+      {hasSubject ? (
+        <div className="jg-graph-view__top">
+          <AxisChips axes={params.axes} presentAxes={presentAxes} onAxesChange={handleAxesChange} />
+        </div>
+      ) : null}
+
+      {!hasSubject && waiting ? <div className="jg-graph-view__message"><Loading label={waiting} /></div> : null}
+      {nbhdQuery.status === "loading" ? <div className="jg-graph-view__message"><Loading label="つながりを取得中" /></div> : null}
+      {nbhdQuery.status === "error" ? <div className="jg-graph-view__message"><ErrorBox>{nbhdQuery.error.message}</ErrorBox></div> : null}
+      {nbhdQuery.status === "ready" && nbhdQuery.data === null ? <div className="jg-graph-view__message"><Empty>つながりが見つかりませんでした。</Empty></div> : null}
+
+      {panel || detailCard ? (
+        <MapCard detail={detailInfo}>
+          {detailCard}
+          {/* 選んだ点を閉じたら、読んでいた一覧の場所に戻れるように残しておく。 */}
+          {panel ? <div hidden={detailCard !== null}>{panel}</div> : null}
+          {notesInCard && hasSubject ? notes : null}
+        </MapCard>
+      ) : null}
+
+      {hasSubject ? (
+        <>
+      <ZoomControls onZoomIn={() => zoomBy(1.4)} onZoomOut={() => zoomBy(1 / 1.4)}
+        onFit={() => flyTo(cameraToFit(bounds, size, insets, isDots ? DOT_FIT_MAX_K : 1))} />
+
+      <GraphDock
         depth={params.depth}
         depthMin={NEIGHBORHOOD_DEPTH.min}
         depthMax={NEIGHBORHOOD_DEPTH.max}
@@ -417,267 +693,55 @@ export function GraphView(props: GraphViewProps): JSX.Element {
         showDepth={showDepth}
         layout={params.layout}
         onLayoutChange={handleLayoutChange}
-        axes={params.axes}
-        presentAxes={model ? [...new Set(model.nodes.map((n) => n.axis).filter((a): a is string => !!a))] : []}
-        onAxesChange={handleAxesChange}
-        onZoomIn={() => zoomBy(0.8)}
-        onZoomOut={() => zoomBy(1.25)}
-        onFit={() => setManualViewBox(fitAllViewBox)}
         showTable={showTable}
         onToggleTable={() => setShowTable((s) => !s)}
-        status={status}
+        notes={notesInCard ? null : notes}
+        filters={model ? <GraphFilters model={model} params={params} onChange={onParamsChange} /> : null}
       />
 
-      {model ? <GraphFilters model={model} params={params} onChange={onParamsChange} /> : null}
-      {model && visibleModel && visibleModel !== model ? <p className="jg-sm jg-muted">絞り込み後: {visibleModel.nodes.length}点・{visibleModel.edges.length}関係（起点を含む）。取得済み: {model.nodes.length}点・{model.edges.length}関係。</p> : null}
-      <p className="jg-xs jg-muted">点を選ぶと詳細、線を選ぶと出典を表示します。余白をドラッグして移動、拡大・縮小はボタンで操作できます。</p>
+        </>
+      ) : null}
 
-      {nbhdQuery.status === "loading" ? <Loading label="近傍を取得中" /> : null}
-      {nbhdQuery.status === "error" ? <ErrorBox>{nbhdQuery.error.message}</ErrorBox> : null}
-      {nbhdQuery.status === "ready" && nbhdQuery.data === null ? <Empty>近傍が見つかりませんでした。</Empty> : null}
-
-      {model ? (
-        <div className="jg-graph-view__body">
-          <svg
-            ref={svgRef}
-            viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
-            className="jg-graph-svg"
-            role="group"
-            aria-label="関係図(レーン流れ図または構造配置)"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onClick={handleSvgClick}
-          >
-            <defs>
-              <marker id="jg-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0,0 L10,5 L0,10 z" className="jg-graph-arrow" />
-              </marker>
-            </defs>
-            <rect
-              className="jg-graph-svg-bg"
-              x={viewBox.x - 1000}
-              y={viewBox.y - 1000}
-              width={viewBox.w + 2000}
-              height={viewBox.h + 2000}
-              fill="transparent"
-            />
-
-            {params.layout === "lanes"
-              ? layoutResult.lanes.map((band) => (
-                  <text key={band.key} className="jg-graph-lane-title" x={band.x + band.w / 2} y={16} textAnchor="middle">
-                    {band.title}({band.count}件)
-                  </text>
-                ))
-              : null}
-
-            {params.layout === "lanes"
-              ? layoutResult.lanes.map((band) => {
-                  const shownCount = layoutResult.nodes.filter((n) => n.laneKey === band.key).length;
-                  if (shownCount >= band.count) return null;
-                  const y = MARGIN_TOP + HEADER_H + shownCount * (CARD_H + GAP_Y);
-                  const remaining = band.count - shownCount;
-                  return (
-                    <g
-                      key={`${band.key}-more`}
-                      transform={`translate(${band.x},${y})`}
-                      className="jg-graph-node jg-graph-node--more"
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`${band.title}の残り${remaining}件を表示する`}
-                      onClick={() => handleExpandLane(band.key)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleExpandLane(band.key);
-                        }
-                      }}
-                    >
-                      <rect width={CARD_W} height={CARD_H} rx={6} />
-                      <text x={CARD_W / 2} y={22} textAnchor="middle">
-                        +{remaining}件
-                      </text>
-                    </g>
-                  );
-                })
-              : null}
-
-            {(() => {
-              if (params.layout !== "lanes") return null;
-              const asideNodes = layoutResult.nodes.filter((n) => n.laneKey === ASIDE_LANE.key);
-              if (asideNodes.length === 0) return null;
-              const top = Math.min(...asideNodes.map((n) => n.y));
-              return (
-                <g>
-                  <line
-                    className="jg-graph-aside-divider"
-                    x1={0}
-                    y1={top - 20}
-                    x2={layoutResult.width}
-                    y2={top - 20}
-                  />
-                  <text className="jg-graph-lane-title" x={12} y={top - 6}>
-                    その他
-                  </text>
-                </g>
-              );
-            })()}
-
-            <g className="jg-graph-edges">
-              {layoutResult.edges.map((e) => {
-                const isHovered = e.key === hoveredEdgeKey;
-                const touchesHoveredNode = hoveredId ? e.source === hoveredId || e.target === hoveredId : false;
-                const dim = hoveredId ? !touchesHoveredNode : false;
-                const s = nodeById.get(e.source);
-                const t = nodeById.get(e.target);
-                const showLabel = isHovered || touchesHoveredNode || selectedEdgeKey === e.key || e.source === selectedNode?.id || e.target === selectedNode?.id;
-                const midX = s && t ? (s.x + s.w / 2 + t.x + t.w / 2) / 2 : 0;
-                const midY = s && t ? (s.y + s.h / 2 + t.y + t.h / 2) / 2 : 0;
-                return (
-                  <g key={e.key} className={`jg-graph-edge${dim ? " is-dim" : ""}`} role="button" tabIndex={0}
-                    aria-label={`${displayLabel(nodeById.get(e.source)!)} → ${predicateLabel(e.predicate)} → ${displayLabel(nodeById.get(e.target)!)}`}
-                    aria-pressed={selectedEdgeKey === e.key}
-                    onClick={() => setSelectedEdgeKey((k) => k === e.key ? null : e.key)}
-                    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEdgeKey(e.key); } }}
-                    onFocus={() => setHoveredEdgeKey(e.key)} onBlur={() => setHoveredEdgeKey(null)}
-                    onMouseEnter={() => setHoveredEdgeKey(e.key)} onMouseLeave={() => setHoveredEdgeKey(null)}>
-                    <path d={e.d} className="jg-graph-edge__hit" />
-                    <path
-                      d={e.d}
-                      className="jg-graph-edge__path"
-                      markerEnd="url(#jg-arrow)"
-                    >
-                      <title>{predicateLabel(e.predicate)}</title>
-                    </path>
-                    {showLabel ? (
-                      <text className="jg-graph-edge__label" x={midX} y={midY}>
-                        {predicateLabel(e.predicate)}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-            </g>
-
-            <g className="jg-graph-nodes">
-              {layoutResult.nodes.map((n) => {
-                const isCenterNode = n.id === model.centerId || emphasizedIds.has(n.id);
-                const isSelected = n.idPath === params.selected;
-                const isHovered = n.id === hoveredId;
-                const isNeighborOfHover = hoveredId ? adjacency.get(hoveredId)?.has(n.id) ?? false : false;
-                const passesAxisFilter = !axisFilterActive || (n.axis !== undefined && params.axes.includes(n.axis));
-                const dim = hoveredId ? !(isHovered || isNeighborOfHover) : !passesAxisFilter;
-                const isDot = n.shape === "dot";
-                // **円のラベルはハブと注目中のものだけに出す**(裁定B114)。
-                // 44件すべてに出すと重なって読めない。型は色が伝え、全件は
-                // 「すべての関係を表で」とインスペクタが持つ。**隠している
-                // ことは画面の注記で言う**(黙って落とさない)。
-                const showDotLabel = isDot
-                  ? n.degree >= DOT_LABEL_MIN_DEGREE || isHovered || isSelected || isCenterNode
-                  : true;
-                const { text, full } = truncateForWidth(
-                  displayLabel(n),
-                  isDot ? DOT_LABEL_MAX_CHARS : LABEL_MAX_CHARS,
-                );
-                const r = n.w / 2;
-                return (
-                  <g
-                    key={n.id}
-                    transform={`translate(${n.x},${n.y})`}
-                    className={[
-                      "jg-graph-node",
-                      isCenterNode ? "is-center" : "",
-                      isSelected ? "is-selected" : "",
-                      dim ? "is-dim" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    aria-label={`${typeLabel(n.type)}: ${displayLabel(n)}`}
-                    onClick={() => handleNodeClick(n)}
-                    onKeyDown={(e) => handleNodeKeyDown(e, n)}
-                    onMouseEnter={() => setHoveredId(n.id)}
-                    onFocus={() => setHoveredId(n.id)}
-                    onBlur={() => setHoveredId(null)}
-                    onMouseLeave={() => setHoveredId((h) => (h === n.id ? null : h))}
-                  >
-                    <title>{full}</title>
-                    {isDot ? (
-                      <>
-                        <circle
-                          className="jg-graph-node__dot"
-                          cx={r}
-                          cy={r}
-                          r={r}
-                          style={{ fill: axisColorVar(n.axis) }}
-                        />
-                        {showDotLabel ? (
-                          <text
-                            className="jg-graph-node__dot-label"
-                            x={n.w + 5}
-                            y={r + 4 + (dotLabelOffsets.get(n.id) ?? 0)}
-                          >
-                            {text}
-                          </text>
-                        ) : null}
-                        {n.hasMore ? (
-                          <text className="jg-graph-node__more" x={r} y={r + 4} textAnchor="middle">
-                            ⋯
-                          </text>
-                        ) : null}
-                      </>
-                    ) : (
-                      <>
-                        <rect className="jg-graph-node__card" width={n.w} height={n.h} rx={6} />
-                        <rect className="jg-graph-node__stripe" width={4} height={n.h} style={{ fill: axisColorVar(n.axis) }} />
-                        <text className="jg-graph-node__label" x={12} y={15}>
-                          {text}
-                        </text>
-                        <text className="jg-graph-node__type" x={12} y={28}>
-                          {typeLabel(n.type)}
-                        </text>
-                        {n.hasMore ? (
-                          <text className="jg-graph-node__more" x={n.w - 10} y={15} textAnchor="end">
-                            ⋯
-                          </text>
-                        ) : null}
-                      </>
-                    )}
-                    {isCenterNode && !isDot ? (
-                      <text className="jg-graph-node__center-tag" x={n.w} y={-6} textAnchor="end">
-                        {emphasisTag}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-            </g>
-          </svg>
-
-          {selectedEdge ? <aside className="jg-graph-inspector" aria-label="関係の出典">
-            <h3 className="jg-h3">{predicateLabel(selectedEdge.predicate)}</h3>
-            <p>{displayLabel(modelNodeById.get(selectedEdge.source)!)} → {displayLabel(modelNodeById.get(selectedEdge.target)!)}</p>
-            <SourceNote graphs={graphs[selectedEdge.graph] ? graphs : { [selectedEdge.graph]: { graph: selectedEdge.graph, available: false, source: "", fetched_on: "", license: "" } }} onlyGraphs={[selectedEdge.graph]} />
-            <p className="jg-xs jg-muted jg-graph-uri">記録グラフ: {selectedEdge.graph}</p>
-            <button className="jg-btn" type="button" onClick={() => setSelectedEdgeKey(null)}>ノードの詳細に戻る</button>
-          </aside> : <Inspector
-            node={selectedNode}
-            isCenter={isCenterSelected}
-            detail={detailQuery}
-            expandedTypes={selectedExpandedTypes}
-            onExpandType={handleExpandType}
-            onRecenter={onRecenter}
-            onOpenDetail={handleOpenDetail}
-            onUseAsPathStart={onUseAsPathStart}
-          />}
+      {showTable && model ? (
+        <div className="jg-graph-sheet">
+          <div className="jg-graph-sheet__head">
+            <h2 className="jg-h3">すべての関係</h2>
+            <CloseButton label="表を閉じる" onClick={() => setShowTable(false)} />
+          </div>
+          <GraphTable model={model} graphs={graphs} />
         </div>
       ) : null}
 
-      {showTable && model ? <GraphTable model={model} graphs={graphs} /> : null}
+      {/* 図は最後に置く。線と点が数百あり、先に置くと Tab で全部を通らないと
+          カードや操作に着かない(見た目の重なりは z-index が決める)。 */}
+      {model ? (
+        <svg
+          ref={map.ref}
+          viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+          className={`jg-graph-svg${map.dragging ? " is-dragging" : ""}`}
+          style={svgStyle}
+          role="group"
+          tabIndex={0}
+          aria-label="つながりの図。矢印キーで移動、＋と−で拡大縮小"
+          {...map.handlers}
+          onClick={(e) => { if (!wasDrag()) handleSvgClick(e); }}
+        >
+          <defs>
+            <marker id="jg-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" className="jg-graph-arrow" />
+            </marker>
+          </defs>
+          <rect
+            className="jg-graph-svg-bg"
+            x={viewBox.x - 1000}
+            y={viewBox.y - 1000}
+            width={viewBox.w + 2000}
+            height={viewBox.h + 2000}
+            fill="transparent"
+          />
+          {scene}
+        </svg>
+      ) : null}
     </div>
   );
 }

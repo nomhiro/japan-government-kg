@@ -1,5 +1,6 @@
 // グラフ部品の契約(裁定B106)。この形だけがエンティティ画面との境界であり、
 // グラフの内部(レイアウトの計算・描画)は外から見えない。
+import type { ReactNode } from "react";
 import type { DescribingValue, EntityRef, Provenance } from "../../api/client";
 import type { GraphParams } from "../../router";
 import type { RawGraph } from "./graph-model";
@@ -31,8 +32,16 @@ export interface SuppliedGraph {
 }
 
 export interface GraphViewProps {
-  /** 中心のエンティティ。`/entity` の応答から作って渡す。 */
-  readonly center: EntityRef;
+  /**
+   * 中心のエンティティ。`/entity` の応答から作って渡す。
+   *
+   * まだ決まっていなければ渡さない。**そのときも `GraphView` 自体は描いておく**
+   * ——図が届いてから部品ごと入れ替えると、横のカードが作り直され、読んでいた
+   * 一覧の位置と、押そうとしていたボタンが消える(裁定B136)。
+   */
+  readonly center?: EntityRef;
+  /** 図を待っている間、図の場所に出す文。 */
+  readonly waiting?: string;
   /**
    * 与えると `/neighborhood` を取りに行かず、この内容を描く
    * (`SuppliedGraph` 参照)。`center` は「経路の始点にする」等の操作の
@@ -41,6 +50,13 @@ export interface GraphViewProps {
   readonly supplied?: SuppliedGraph;
   /** 深さの切り替えを出すか(既定true)。合算グラフでは深さに意味が無い。 */
   readonly showDepth?: boolean;
+  /**
+   * 置き方(裁定B136)。`full` は画面いっぱい(検索・探索)、`inline` は
+   * 下に続く文書の中の1枚(詳細ページ)。描き方と操作はどちらも同じ。
+   */
+  readonly frame?: "full" | "inline";
+  /** 何も選んでいないときに、図の横のカードへ出す内容。 */
+  readonly panel?: ReactNode;
   /** URLから読んだ表示状態(深さ・並べ方・軸の絞り込み・選択)。 */
   readonly params: GraphParams;
   /**

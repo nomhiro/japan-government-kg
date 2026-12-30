@@ -19,10 +19,9 @@ describe("検索を前提にしない探索", () => {
     render(<ExplorePage />);
     await screen.findByRole("button", { name: "府省: 厚生労働省" });
     expect(screen.getByRole("combobox", { name: "入口の府省" })).toBeTruthy();
-    expect(screen.getByText(/最初は記録された事業が最も多い/)).toBeTruthy();
+    expect(screen.getByText(/最初は、記録された事業が最も多い/)).toBeTruthy();
     expect(screen.getByText(/KG全体ではありません/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "構造" }).getAttribute("aria-pressed")).toBe("true");
-    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes("/search?q="))).toBe(true);
+    expect(screen.getByRole("button", { name: "点と線" }).getAttribute("aria-pressed")).toBe("true");
   });
   it("府省を選ぶとAPI応答のid_pathで探索URLへ進む", async () => {
     render(<ExplorePage />);

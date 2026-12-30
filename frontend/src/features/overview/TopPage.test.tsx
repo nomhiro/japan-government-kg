@@ -1,316 +1,182 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OverviewResponse } from "../../api/client";
-import { foldFreshness } from "../../lib/freshness";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NeighborhoodResponse, OverviewResponse, SearchResponse } from "../../api/client";
+import { clearThemeMapCache } from "../atlas/useThemeMap";
 import { TopPage } from "./TopPage";
 
-// **実APIの応答をテストのフィクスチャに使う(架空の政府データを作らない)。**
-// `.superpowers/apisamples/overview.json`は本番の実データ——`node:fs`で
-// 直接読む(Viteのモジュール解決を経由しない。プロジェクトのrootDir外の
-// ファイルをimportで持ち込むと`fs.allow`等の制約に当たりうるため)。
-const fixturePath = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../.superpowers/apisamples/overview.json",
-);
-const overviewFixture = JSON.parse(readFileSync(fixturePath, "utf-8")) as OverviewResponse;
+// 実APIの応答をそのまま使う(架空の政府データを作らない)。
+const sample = <T,>(name: string): T =>
+  JSON.parse(readFileSync(resolve(process.cwd(), `../.superpowers/apisamples/${name}.json`), "utf8")) as T;
+const overview = sample<OverviewResponse>("overview");
+const found = sample<SearchResponse>("search"); // 「年金」の20件。truncated=true
+const EMPTY: SearchResponse = { ...found, results: [], truncated: false, limit: 100 };
+const project = found.results.find((r) => r.type === "BudgetProject")!;
+const law = found.results.find((r) => r.type === "Law")!;
+const corporation = found.results.find((r) => r.type === "Organization")!;
+const MHLW = overview.ministries.find((m) => m.id_path === "org/6000012070001")!;
 
-function fakeResponse(status: number, body: unknown): Response {
+/** 画面の検索は空白をまとめて比べるので、名前の全角の空白も同じ形にする。 */
+const shown = (hit: { label: string | null }) => hit.label!.replace(/\s+/g, " ");
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+/** 近傍の合成。事業だけが厚労省につながり、ほかは何ともつながらない。 */
+function nbhdFor(idPath: string): NeighborhoodResponse {
+  const hit = found.results.find((r) => r.id_path === idPath)!;
+  const linked = hit.type === "BudgetProject";
   return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as Response;
+    ...sample<NeighborhoodResponse>("nbhd-ministry"),
+    center: hit,
+    nodes: linked ? [hit, MHLW] : [hit],
+    edges: linked ? [{ source: hit.id, target: MHLW.id, predicate: "ministry", graph: "g/1" }] : [],
+    fanout_truncated_nodes: [],
+  } as NeighborhoodResponse;
 }
 
-// vitest は globals 無しなので Testing Library の自動 cleanup は効かない
-// (AppShell.test.tsxと同じ注記)。
-afterEach(() => {
+function stub(overrides: { overview?: () => Response | Promise<Response>; search?: (url: string) => Response | Promise<Response> } = {}) {
+  const fetcher = vi.fn(async (input: string | URL) => {
+    const url = String(input);
+    if (url.endsWith("/overview")) return overrides.overview?.() ?? json(overview);
+    if (url.includes("/search?")) return overrides.search?.(url) ?? json(found);
+    return json(nbhdFor(decodeURIComponent(url.split("/neighborhood/")[1]!.split("?")[0]!)));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+afterEach(async () => {
   cleanup();
+  // 途中の取得が終わってから控えを消す(次のテストに残さない)。
+  await new Promise((r) => setTimeout(r, 0));
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  clearThemeMapCache();
   window.location.hash = "";
 });
 
-function stubFetchWithFixture(): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string | URL) => {
-      const url = String(input);
-      if (url.endsWith("/overview")) return fakeResponse(200, overviewFixture);
-      if (url.includes("/search?")) return fakeResponse(200, { results: [], truncated: false, limit: 100 });
-      throw new Error(`このテストで想定していないURL: ${url}`);
-    }),
-  );
-}
+const land = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}。記録された事業`) });
 
-async function renderBudgetTop() {
-  const view = render(<TopPage />);
-  fireEvent.click(await screen.findByText("予算・資金の流れから調べる"));
-  return view;
-}
-
-describe("TopPage(トップページ再設計)", () => {
-  beforeEach(() => {
-    stubFetchWithFixture();
-  });
-
-  it("活動・制度・組織を入口にし、予算は利用者が開くまで畳む", async () => {
+describe("トップの地図(裁定B136)", () => {
+  it("最新年度の府省を全部、件数を読み上げる島として出す", async () => {
+    stub();
     render(<TopPage />);
-    expect(screen.getByRole("heading", { name: "政府の活動と、関わる組織・制度を辿る", level: 1 })).toBeTruthy();
-    const summary = await screen.findByText("予算・資金の流れから調べる");
-    const panel = summary.closest("details")!;
-    expect(panel.open).toBe(false);
-    expect(screen.getByText("123.1兆円").closest("details")).toBe(panel);
-    fireEvent.click(summary);
-    expect(panel.open).toBe(true);
-    expect(screen.getByRole("region", { name: "活動・事業" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "制度・法令" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "組織・行政機関" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "政府の活動と、関わる組織・制度を辿る" })).toBeTruthy();
+    await land("厚生労働省");
+    const latest = Math.max(...overview.ministries.map((m) => m.fiscal_year!));
+    const expected = overview.ministries.filter((m) => m.fiscal_year === latest);
+    expect(document.querySelectorAll(".jg-atlas-land")).toHaveLength(expected.length);
+    expect(screen.getByRole("button", { name: `厚生労働省。記録された事業 ${MHLW.project_count.toLocaleString("ja-JP")}件` })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "予算・資金の流れから調べる" }).getAttribute("href")).toBe("#/budget");
+    // 金額は前面に出さない(裁定B116)。
+    expect(document.body.textContent).not.toMatch(/[兆億]円/);
   });
 
-  it("府省集計の取得が後から終わっても、選んだテーマを防災に戻さない", async () => {
-    let finishOverview!: (value: Response) => void;
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => String(input).endsWith("/overview")
-      ? new Promise<Response>((resolve) => { finishOverview = resolve; })
-      : fakeResponse(200, { results: [], truncated: false, limit: 100 })));
+  it("つながりの記録がある物だけを地図に置き、置けなかった件数を言う。法人の近傍は取りに行かない", async () => {
+    const fetcher = stub();
+    render(<TopPage />);
+    await land("厚生労働省");
+    const projects = found.results.filter((r) => r.type === "BudgetProject").length;
+    const laws = found.results.filter((r) => r.type === "Law").length;
+    await waitFor(() => expect(document.querySelectorAll(".jg-atlas-place")).toHaveLength(projects));
+    expect(screen.getByText(new RegExp(`^${laws}件は、取得した範囲に`)).textContent).toContain("現実に関係がないことを意味しません");
+    const asked = fetcher.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/neighborhood/"));
+    expect(asked).toHaveLength(projects + laws);
+    expect(asked.some((u) => u.includes(corporation.id_path))).toBe(false);
+  });
+
+  it("型ごとに一覧を出し、名前の一致を関与と断定せず、未収録と打ち切りを言う", async () => {
+    stub();
+    render(<TopPage />);
+    for (const [title, hit] of [["活動・事業", project], ["制度・法令", law], ["組織・行政機関", corporation]] as const) {
+      const region = await screen.findByRole("region", { name: title });
+      const row = within(region).getByText(shown(hit)).closest("a")!;
+      expect(row.getAttribute("href")).toBe(`#/explore?center=${encodeURIComponent(hit.id_path)}`);
+    }
+    expect(screen.getByText(/テーマとの関与を示すものではありません/)).toBeTruthy();
+    expect(screen.getByText(/人物・役職・会議・発言.*未収録/)).toBeTruthy();
+    expect(screen.getByText(/先頭20件/)).toBeTruthy();
+  });
+
+  it("場所を選ぶとカードにつながりと出典が出て、つながった府省へ移れる", async () => {
+    stub();
+    render(<TopPage />);
+    await waitFor(() => expect(document.querySelector(".jg-atlas-place")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: `予算事業: ${project.label}` }));
+    expect(screen.getByRole("heading", { level: 2, name: project.label! })).toBeTruthy();
+    expect(location.hash).toContain(`sel=${encodeURIComponent(project.id_path)}`);
+    const links = screen.getByRole("region", { name: "地図の中のつながり" });
+    fireEvent.click(within(links).getByRole("button", { name: /厚生労働省/ }));
+    expect(screen.getByRole("heading", { level: 2, name: "厚生労働省" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "つながりを開く" }));
+    expect(location.hash).toBe(`#/explore?center=${encodeURIComponent(MHLW.id_path)}`);
+  });
+
+  it("テーマを変えると前の候補を消し、0件を「KGに無い」と言わない。島は動かない", async () => {
+    let finish!: (value: Response) => void;
+    stub({ search: (url) => url.includes(encodeURIComponent("教育")) ? new Promise((r) => { finish = r; }) : json(found) });
+    render(<TopPage />);
+    const before = (await land("厚生労働省")).getAttribute("transform");
+    await screen.findByText(shown(law));
+    fireEvent.click(screen.getByRole("button", { name: "教育" }));
+    expect(screen.queryByText(shown(law))).toBeNull();
+    finish(json(EMPTY));
+    expect(await screen.findAllByText("取得した一覧に一致する記録がありません。")).toHaveLength(3);
+    expect((await land("厚生労働省")).getAttribute("transform")).toBe(before);
+    expect(location.hash).toBe(`#/?theme=${encodeURIComponent("教育")}`);
+  });
+
+  it("府省の集計が後から届いても、選んだテーマを戻さない", async () => {
+    let finish!: (value: Response) => void;
+    stub({ overview: () => new Promise((r) => { finish = r; }), search: () => json(EMPTY) });
     render(<TopPage />);
     fireEvent.click(screen.getByRole("button", { name: "教育" }));
-    finishOverview(fakeResponse(200, overviewFixture));
-    await screen.findByText("予算・資金の流れから調べる");
+    finish(json(overview));
+    await land("厚生労働省");
     expect(screen.getByRole("button", { name: "教育" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("ヒーロー: 当初予算・執行率・国が自ら支払った額(下限)を実データの値で出す", async () => {
-    await renderBudgetTop();
-
-    // 当初予算 123.1兆円(23府省の予算額の合計。CQ15)。
-    await screen.findByText("2025年度 当初予算");
-    expect(screen.getByText("123.1兆円")).toBeTruthy();
-
-    // 執行率 83.7〜87.0%(歳出予算現額に対する。CQ14。2025年度は未執行なので除く)。
-    expect(screen.getByText("83.7〜87.0%")).toBeTruthy();
-
-    // 国が自ら支払った額(下限) 126.9兆円 + 下限タグ(CQ12)。
-    expect(screen.getByText("126.9兆円")).toBeTruthy();
-    expect(screen.getByText("下限")).toBeTruthy();
-
-    // 素朴な合計156.8兆円・重複29.9兆円(CQ19)を隠さない。
-    expect(screen.getByText("156.8兆円")).toBeTruthy();
-    expect(screen.getByText("29.9兆円")).toBeTruthy();
-
-    // 規模の行(CQ18): 事業5,794・府省23・法令9,550・法人18,876・支出73,919。
-    expect(screen.getByText("5,794")).toBeTruthy();
-    expect(screen.getByText("23")).toBeTruthy();
-    expect(screen.getByText("9,550")).toBeTruthy();
-    expect(screen.getByText("18,876")).toBeTruthy();
-    expect(screen.getByText("73,919")).toBeTruthy();
-
-    // 3つの数字を矢印でつなげていないことの明示(裁定B96/B97)。
-    expect(screen.getByText(/矢印でつながっていません/)).toBeTruthy();
-
-    // 鮮度ではなく「集計した時刻」と正確に書く。
-    expect(screen.getByText(/この画面の数字を集計した時刻/)).toBeTruthy();
-    expect(screen.queryByText(/このデータの鮮度/)).toBeNull();
-  });
-
-  it("府省ツリーマップ: 23タイルが実データの金額で描かれ、クリックでエンティティ画面へ遷移する", async () => {
-    const user = userEvent.setup();
-    const { container } = await renderBudgetTop();
-
-    await screen.findByText("府省ごとの予算額");
-    const svg = container.querySelector(".jg-treemap__svg");
-    expect(svg).toBeTruthy();
-
-    // 厚生労働省のタイル(aria-labelに正確な金額を持つ)。
-    const tile = within(svg as HTMLElement).getByRole("button", {
-      name: /厚生労働省 91,789,031,491,000円/,
-    });
-    expect(tile.tagName.toLowerCase()).toBe("rect");
-
-    await user.click(tile);
-    expect(window.location.hash).toBe("#/entity/org/6000012070001");
-  });
-
-  it("府省ツリーマップ: 400px相当のモバイル用フォールバック行(縦積み表)からもクリックで遷移できる", async () => {
-    const user = userEvent.setup();
-    const { container } = await renderBudgetTop();
-
-    await screen.findByText("府省ごとの予算額");
-    const list = container.querySelector(".jg-treemap__mobile-list");
-    expect(list).toBeTruthy();
-    const row = within(list as HTMLElement).getByRole("button", { name: /国土交通省/ });
-    await user.click(row);
-    expect(window.location.hash).toBe("#/entity/org/2000012100001");
-  });
-
-  it("府省ツリーマップ:「厚生労働省を除いて見る」を押すと注記が動的な値で出る", async () => {
-    const user = userEvent.setup();
-    await renderBudgetTop();
-
-    await screen.findByText("府省ごとの予算額");
-    const toggle = screen.getByRole("button", { name: "厚生労働省を除いて見る" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-
-    await user.click(toggle);
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-
-    // 除いた府省名・金額・割合(74.6%)・残りの府省数(22)を手書きせず動的に出す。
-    expect(screen.getByText(/厚生労働省.*91\.8兆円.*74\.6%.*22府省/s)).toBeTruthy();
-  });
-
-  it("**ヒーローにKGの「データの時点」を出す**(裁定B111)", async () => {
-    await renderBudgetTop();
-    await screen.findByText(/データの時点/);
-
-    // **期待値はフィクスチャから畳んで導く**(件数や日付を手書きしない)。
-    const folded = foldFreshness(overviewFixture.release_freshness);
-    expect(folded.length).toBeGreaterThan(0);
-    for (const f of folded) {
-      const chip = screen.getByText(f.sourceName).closest(".jg-chip")!;
-      expect(within(chip as HTMLElement).getByText(f.asOfDate)).toBeTruthy();
-      expect(within(chip as HTMLElement).getByText(f.dateKind)).toBeTruthy();
-    }
-    // **同じソース・同じ日付の重複は1つに畳む**(実データに重複がある)。
-    expect(document.querySelectorAll(".jg-freshness .jg-chip")).toHaveLength(folded.length);
-    expect(folded.length).toBeLessThan(overviewFixture.release_freshness.length);
-
-    // 集計時刻も残す(消すと「いつ計算した値か」が分からなくなる)。
-    expect(screen.getByText(/この画面の数字を集計した時刻/)).toBeTruthy();
-  });
-
-  it("APIが鮮度を返さない版でも壊れず、鮮度の行を出さない", async () => {
-    const stripped = { ...overviewFixture };
-    delete (stripped as { release_freshness?: unknown }).release_freshness;
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => fakeResponse(200, url.includes("/search?") ? { results: [], truncated: false, limit: 100 } : stripped)));
-    await renderBudgetTop();
-    await screen.findByText(/この画面の数字を集計した時刻/);
-    expect(screen.queryByText(/データの時点/)).toBeNull();
-  });
-
-  it("資金の流れ: 児童手当の例(国→市町村→受給者)が同じ金額で繋がって出る。足し算はしていない", async () => {
-    await renderBudgetTop();
-
-    await screen.findByText("資金の流れ");
-    expect(screen.getByText("児童手当等交付金に必要な経費")).toBeTruthy();
-    expect(screen.getByText("市町村")).toBeTruthy();
-    expect(screen.getByText("児童手当受給者")).toBeTruthy();
-    // 同じ1,401,293,745,413円がこの事業の中で繰り返し出る(合算した別の数字は出さない)。
-    expect(screen.getAllByText("1.4兆円").length).toBeGreaterThanOrEqual(1);
-    // この注記は事業ごとの流れ図each1件に添えるため、4事業分だけ複数出る。
-    expect(screen.getAllByText(/同じお金が再記録されています/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/合計は表示していません/).length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("資金の流れ: 事業名をクリックすると**その事業のページ**へ遷移する(裁定B110)", async () => {
-    // **この主張は2026-09-13に変わった。** それまでは事業名での検索へ
-    // 遷移することを固定していた —— CQ13が `?project` を返しておらず、
-    // 存在しないIDを組み立てるわけにはいかなかったため。CQ13にIRIを
-    // 返させて直した。
-    const user = userEvent.setup();
-    await renderBudgetTop();
-
-    await screen.findByText("資金の流れ");
-    const title = screen.getByText("児童手当等交付金に必要な経費");
-    // 期待値は**フィクスチャから引く**(パスを手書きしない。転記した値は
-    // 実データが変われば嘘になる)。
-    const row = overviewFixture.money_through_stages.find(
-      (r) => r.project_name === "児童手当等交付金に必要な経費",
-    )!;
-    expect(row.project_id_path).toBeTruthy();
-    expect(title.getAttribute("href")).toBe(`#/entity/${row.project_id_path}`);
-    await user.click(title);
-    expect(window.location.hash).toBe(`#/entity/${row.project_id_path}`);
-  });
-
-  it("資金の流れ: APIが事業のIRIを返さない版でも壊れず、リンクを出さない", async () => {
-    // **APIとフロントは別々に配備される**(裁定B103追記7)。古いAPIが
-    // 相手のとき、存在しないIDを組み立てるより遷移できない方が正しい
-    // (裁定B59/B69)。
-    const stripped = {
-      ...overviewFixture,
-      money_through_stages: overviewFixture.money_through_stages.map((r) => {
-        const { project_id, project_id_path, ...rest } = r;
-        void project_id;
-        void project_id_path;
-        return rest as unknown as (typeof overviewFixture.money_through_stages)[number];
-      }),
-    };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => fakeResponse(200, url.includes("/search?") ? { results: [], truncated: false, limit: 100 } : stripped)));
-    await renderBudgetTop();
-
-    await screen.findByText("資金の流れ");
-    const title = screen.getByText("児童手当等交付金に必要な経費");
-    expect(title.tagName).toBe("SPAN");
-    expect(title.getAttribute("href")).toBeNull();
-    // **事業が1つに混ざらないこと**(鍵が無いときは名前で束ねる)。
-    const names = new Set(overviewFixture.money_through_stages.map((r) => r.project_name));
-    const titles = document.querySelectorAll(".jg-flow__title");
-    expect(titles.length).toBe(Math.min(4, names.size));
-  });
-
-  it("年度の推移: 5年分の帯と、要求と査定の母集団の注記(32.7〜44.0%)を出す", async () => {
-    const { container } = await renderBudgetTop();
-
-    await screen.findByText("年度の推移");
-    const historyRows = container.querySelector(".jg-history");
-    expect(historyRows).toBeTruthy();
-    expect(within(historyRows as HTMLElement).getByText("2025年度")).toBeTruthy();
-    expect(within(historyRows as HTMLElement).getByText("2021年度")).toBeTruthy();
-    // 2025年度はまだ執行されていない(0円)ので「未執行」と出し、0%と偽らない。
-    expect(screen.getByText("未執行")).toBeTruthy();
-
-    // 事業ごとの完全一致率(32.7〜44.0%)を、全体の割合と併記する(裁定B103追記5)。
-    expect(screen.getByText(/32\.7〜44\.0%程度/)).toBeTruthy();
-  });
-
-  it("支払先はどこまで特定できているか: enumValueLabelの表示名で4区分を出す(手書きしない)", async () => {
-    await renderBudgetTop();
-
-    await screen.findByText("支払先はどこまで特定できているか");
-    expect(screen.getByText("法人番号で特定できた")).toBeTruthy();
-    expect(screen.getByText("複数の支払先をまとめた行")).toBeTruthy();
-    expect(screen.getByText("法人番号が仮の値か、存在しない")).toBeTruthy();
-    expect(screen.getByText("支払先を特定できなかった")).toBeTruthy();
-    // 特定できなかったのは4件だけ、という事実を導出して出す。
-    expect(screen.getByText(/4件だけです/)).toBeTruthy();
-  });
-
-  it("入口: 代表的なエンティティのカードを押すとエンティティ画面へ、データ/チャットへも遷移する", async () => {
-    const user = userEvent.setup();
-    await renderBudgetTop();
-
-    const heading = await screen.findByText("つながりを辿る");
-    const section = heading.closest("section");
-    expect(section).toBeTruthy();
-    await user.click(within(section as HTMLElement).getByRole("button", { name: /厚生労働省/ }));
-    expect(window.location.hash).toBe("#/entity/org/6000012070001");
-
-    await user.click(screen.getByRole("link", { name: "データとAPI" }));
-    expect(window.location.hash).toBe("#/data");
-
-    await user.click(screen.getByRole("link", { name: "聞く(チャット)" }));
-    expect(window.location.hash).toBe("#/chat");
-  });
-
-  it("/overviewの取得に失敗したら、内部事情を出さずに正直な告知だけを出す", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => fakeResponse(503, { detail: "aggregation failed" })),
-    );
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-
+  it("テーマの一覧を取れなくても府省は選べ、取り直せる", async () => {
+    const search = vi.fn().mockReturnValueOnce(json("error", 503)).mockImplementation(() => json(found));
+    stub({ search });
     render(<TopPage />);
+    await land("厚生労働省");
+    fireEvent.click(await screen.findByRole("button", { name: "一覧を再取得" }));
+    await screen.findByText(shown(project));
+    expect(search).toHaveBeenCalledTimes(2);
+  });
 
+  it("取得できていない間は、府省を選んでも「0件」「ありません」と言わない(裁定B122)", async () => {
+    stub({ search: () => json("error", 503) });
+    render(<TopPage />);
+    await screen.findByRole("button", { name: "一覧を再取得" });
+    fireEvent.click(await land("厚生労働省"));
+    const region = screen.getByRole("region", { name: "「防災」と直接つながる記録" });
+    expect(region.textContent).toContain("分かりません");
+    expect(region.textContent).not.toMatch(/0件|ありません/);
+  });
+
+  it("府省を選んでいる間も、関与を示さないことと打ち切りを言う", async () => {
+    stub();
+    render(<TopPage />);
+    await screen.findByText(shown(project));
+    fireEvent.click(await land("厚生労働省"));
+    for (const text of [/テーマとの関与を示すものではありません/, /先頭20件/]) {
+      expect(screen.getByText(text).closest("[hidden]")).toBeNull();
+    }
+  });
+
+  it("府省の集計に失敗したら、内部の事情を出さずに言い、調査用に記録する", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    stub({ overview: () => json({ detail: "aggregation failed" }, 503) });
+    render(<TopPage />);
     await screen.findByText("全体の数字をいま出せません。");
     expect(screen.queryByText(/503/)).toBeNull();
-    // **待つ。** 画面の告知が出た時点で `console.error` が必ず済んでいるとは
-    // 限らない(全ファイル並列実行のとき1回だけ落ちた。2026-09-13)。
-    // 「たまに赤くなる検査」は検査が無いより悪い(裁定B65の理由づけと同じ)。
+    // 府省を取れていないだけなのに「つながりの記録がない」と言わない(裁定B122)。
+    await screen.findByText(/府省の一覧を取得できないため/);
+    expect(screen.queryByText(/つながりの記録がない/)).toBeNull();
     await waitFor(() => expect(consoleError).toHaveBeenCalled());
-    consoleError.mockRestore();
   });
 });

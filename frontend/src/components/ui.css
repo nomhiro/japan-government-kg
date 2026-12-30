@@ -13,40 +13,29 @@
 }
 .jg-badge--sm { font-size: 11px; padding: 1px 6px; }
 
+.jg-section__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+
+/* 大きく1つの数字を語る枠。 */
 .jg-stat {
-  display: flex; flex-direction: column; gap: var(--sp-2);
-  padding: var(--sp-5);
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: var(--sp-3);
+  padding: var(--sp-5); border-radius: var(--radius-lg); background: var(--surface);
 }
-.jg-stat--caution { border-color: var(--signal); background: var(--signal-bg); }
 .jg-stat__unit { font-size: var(--fs-h2); font-weight: 700; margin-left: 2px; letter-spacing: 0; }
 
 .jg-limit-tag {
   display: inline-flex; align-items: center;
-  margin-left: var(--sp-2); padding: 1px 6px;
-  border: 1px solid var(--signal); border-radius: var(--radius-sm);
-  color: var(--signal); font-size: var(--fs-xs); font-weight: 700;
+  margin-left: var(--sp-2); padding: 2px 9px; border-radius: 999px;
+  background: var(--signal-bg); color: var(--signal); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0;
   vertical-align: middle;
 }
 
-.jg-caveat {
-  display: flex; gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--signal-bg);
-  border: 1px solid var(--signal);
-  border-radius: var(--radius);
-  color: var(--ink);
-}
-.jg-caveat > svg { flex: none; margin-top: 3px; color: var(--signal); }
+/* 数字の限界の注記。警告ではなく、本文の一部として静かに読ませる。
+   赤は「うまくいかなかったこと」(.jg-error)だけに使う。 */
+.jg-caveat { display: flex; gap: var(--sp-3); max-width: 68em; color: var(--ink-2); }
+.jg-caveat > svg { flex: none; margin-top: 4px; color: var(--muted); }
 
-.jg-trunc {
-  margin: 0; padding: var(--sp-2) var(--sp-3);
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-}
+.jg-trunc { margin: 0; color: var(--ink-2); }
+.jg-trunc > .jg-btn { margin-left: var(--sp-2); }
 
 .jg-source { margin: 0; }
 .jg-source__missing { color: var(--signal); }
@@ -67,10 +56,11 @@
 .jg-error {
   padding: var(--sp-4);
   background: var(--signal-bg);
-  border: 1px solid var(--signal);
   border-radius: var(--radius);
   color: var(--ink);
+  font-size: var(--fs-sm);
 }
+.jg-error > .jg-btn { margin-top: var(--sp-2); }
 
 /* --- 表(関係の一覧・内訳) ---------------------------------------------- */
 .jg-table { width: 100%; font-size: var(--fs-sm); }

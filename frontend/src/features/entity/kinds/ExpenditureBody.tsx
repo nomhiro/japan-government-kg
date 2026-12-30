@@ -36,15 +36,15 @@ export function ExpenditureBody({ entity }: { entity: EntityDetailResponse }): J
         <Stat label="支払先の表示名" value={payeeLabel?.value ?? "—"} />
       </div>
 
-      <Section title="支払先" eyebrow={`${recipientCount}件`}>
+      <Section title="支払先" count={`${recipientCount}件`}>
         <Relationships relationships={recipientsByType} emptyLabel="支払先は記録されていません。" />
       </Section>
 
-      <Section title="属する事業" eyebrow={`${projects.length}件`}>
+      <Section title="属する事業" count={`${projects.length}件`}>
         <Relationships relationships={{ BudgetProject: projects }} emptyLabel="属する事業は記録されていません。" />
       </Section>
 
-      <Section title="属する支出先ブロック" eyebrow={`${blocks.length}件`}>
+      <Section title="属する支出先ブロック" count={`${blocks.length}件`}>
         <Relationships relationships={{ ExpenditureBlock: blocks }} emptyLabel="属する支出先ブロックは記録されていません。" />
       </Section>
 

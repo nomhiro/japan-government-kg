@@ -4,11 +4,13 @@
 .entity-breadcrumb { padding-top: var(--sp-4); }
 .entity-breadcrumb a { color: var(--ink-2); }
 
-.entity-header__body { padding-block: var(--sp-4) var(--sp-6); }
+.entity-header__body { padding-block: var(--sp-5) var(--sp-4); }
 
-.entity-main { min-width: 0; }
+.entity-main { min-width: 0; gap: var(--sp-5); }
+.entity-main > .jg-section { padding-block: var(--sp-4); }
+.entity-layout { padding-top: var(--sp-5); }
 
-.entity-facts { align-self: start; position: sticky; top: var(--sp-5); }
+.entity-facts { align-self: start; position: sticky; top: 88px; }
 
 .entity-facts__table th {
   text-align: left;
