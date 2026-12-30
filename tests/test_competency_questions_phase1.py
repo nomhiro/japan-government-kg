@@ -9,6 +9,7 @@ fixtureの構築は`tests/phase1_fixture.py`に集約する(値の出典・実�
 task-9-report.mdに別途記録している(変異はコミットしない使い捨てスクリプト
 で確認したもの。ここに残す変異はコミットに含めない)。
 """
+from collections import Counter
 from pathlib import Path
 
 import phase1_fixture as fx
@@ -839,16 +840,13 @@ def test_cq17_sums_amounts_from_the_core_namespace(kg, budget_result):
     assert total > 0, f"金額の合計が0(core:amount_jpyを読めていない): {rows}"
 
     counts = {str(r[0]).rsplit("/", 1)[-1].rsplit("#", 1)[-1]: int(r[2]) for r in rows}
-    stats = budget_result.stats
-    resolved_total = stats.recipients_resolved_by_houjin_bangou + stats.recipients_resolved_by_name
-    assert counts == {
-        "resolved": resolved_total,
-        "unresolved": stats.recipients_unresolved,
-        "bundled": stats.expenditures_bundled,
-        "sentinel_or_nonexistent_houjin_bangou": (
-            stats.recipients_sentinel + stats.recipients_nonexistent_houjin_bangou
-        ),
-    }, (counts, stats)
+    # 裁定B137: いちばん新しいシートの年度だけが答えになる。期待値も同じ範囲から導く
+    newest = max(p.fiscal_year for p in budget_result.projects)
+    expected = Counter(
+        e.recipient_match_category for e in budget_result.expenditures if e.fiscal_year == newest
+    )
+    assert len(expected) == 4, f"fixtureが4区分を持っていない: {expected}"
+    assert counts == expected, (counts, expected)
 
 
 def test_cq18_counts_instances_across_named_graphs(kg):
@@ -876,8 +874,8 @@ def test_cq18_counts_instances_across_named_graphs(kg):
     assert rows, "CQ18に答えられない"
     counts = {str(r[0]).rsplit("#", 1)[-1]: int(r[1]) for r in rows}
     assert counts == {
-        "GovernmentOrgan": 40,
-        "Ministry": 40,
+        "GovernmentOrgan": 49,
+        "Ministry": 49,
         "Expenditure": 10,
         "BudgetProject": 5,
         "Law": 4,

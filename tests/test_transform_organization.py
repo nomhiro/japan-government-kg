@@ -25,7 +25,7 @@ def fixed_base(monkeypatch):
 
 def test_parses_all_rows():
     orgs = list(parse_file(FIXTURE))
-    assert len(orgs) == 41  # 現行40機関(裁定B15。実在の法人番号)+ 株式会社1件
+    assert len(orgs) == 50  # 現行49機関(裁定B15・B137。実在の法人番号)+ 株式会社1件
 
 
 def test_maps_fields_and_builds_uri():

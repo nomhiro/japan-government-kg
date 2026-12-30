@@ -43,8 +43,7 @@ GROUPS = ("project_summary", "budget_summary", "payee_payment_information")
 def _paths_for(fetched_on: datetime.date) -> dict[str, object]:
     """その取得日のスナップショット群を group_key へ逆引きする。
 
-    `pipeline._rs_group_paths` と同じ規則(ファイル名テンプレートの照合。
-    年をファイル名から推測しない)を使いたいが、あちらは必須4本が揃って
+    `pipeline._rs_group_paths` と同じ規則(ファイル名テンプレートの照合)を使いたいが、あちらは必須4本が揃って
     いないと例外にするため、ここでは同じ実装を呼ぶ(必須4本は実データに
     必ず揃っている)。
     """

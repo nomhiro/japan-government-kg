@@ -136,7 +136,7 @@ describe("GraphView(厚労省の実サンプル: 26ノード・25辺)", () => {
       expect.objectContaining({ selected: "budget/2025/18695" }),
     );
     const inspector = screen.getByRole("complementary", { name: "選んだ記録の詳細" });
-    expect(within(inspector).getByText("出産費用情報提供推進等経費")).toBeTruthy();
+    expect(within(inspector).getByText("出産費用情報提供推進等経費（2025年度）")).toBeTruthy();
   });
 
   it("同じノードをもう一度クリックすると選択が外れる(selectedがundefinedになる)", async () => {

@@ -9,7 +9,13 @@ import { useEffect, type JSX } from "react";
 import { apiUnavailableReason, fetchOverview } from "../../api/client";
 import { useApiQuery } from "../../api/useApiQuery";
 import { Band, Empty, ErrorBox, Loading, Section } from "../../components/ui";
-import { latestFiscalYear, ministriesForFiscalYear, OVERVIEW_UNAVAILABLE_TEXT } from "../../lib/overview-format";
+import {
+  distinctSheetYears,
+  latestFiscalYear,
+  latestSheetRows,
+  ministriesForFiscalYear,
+  OVERVIEW_UNAVAILABLE_TEXT,
+} from "../../lib/overview-format";
 import { Entrances } from "./Entrances";
 import { FlowStages } from "./FlowStages";
 import { Hero } from "./Hero";
@@ -32,6 +38,9 @@ export function BudgetPage(): JSX.Element {
   const fiscalYear = latestFiscalYear(data?.ministries ?? []);
   const currentMinistries = ministriesForFiscalYear(data?.ministries ?? [], fiscalYear);
 
+  const history = latestSheetRows(data?.budget_and_execution ?? []);
+  const sheetNote = fiscalYear !== null ? `${fiscalYear}年度のレビューシート` : undefined;
+
   return (
     <div className="jg-doc jg-top">
       <Band wide>
@@ -46,7 +55,8 @@ export function BudgetPage(): JSX.Element {
         <Hero
           fiscalYear={fiscalYear}
           currentMinistries={currentMinistries}
-          budgetAndExecution={data.budget_and_execution}
+          budgetAndExecution={history}
+          sheetYears={distinctSheetYears(data.budget_and_execution)}
           governmentPaid={data.government_paid}
           releaseFreshness={data.release_freshness}
           naiveSumVsEntryOnly={data.naive_sum_vs_entry_only}
@@ -70,7 +80,10 @@ export function BudgetPage(): JSX.Element {
       </Band>
 
       <Band wide>
-        <Section title="資金の流れ" note="同じお金が、段を経て記録されています。">
+        <Section
+          title="資金の流れ"
+          note={`同じお金が、段を経て記録されています。${sheetNote ? `（${sheetNote}）` : ""}`}
+        >
           <FlowStages rows={data.money_through_stages} sources={data.sources} />
         </Section>
       </Band>
@@ -78,7 +91,7 @@ export function BudgetPage(): JSX.Element {
       <Band wide>
         <Section title="年度の推移">
           <History
-            budgetAndExecution={data.budget_and_execution}
+            budgetAndExecution={history}
             requestExactlyGranted={data.request_exactly_granted}
             sources={data.sources}
           />
@@ -86,7 +99,7 @@ export function BudgetPage(): JSX.Element {
       </Band>
 
       <Band wide>
-        <Section title="支払先はどこまで特定できているか">
+        <Section title="支払先はどこまで特定できているか" note={sheetNote}>
           <RecipientMix rows={data.recipient_identification} sources={data.sources} />
         </Section>
       </Band>

@@ -163,7 +163,7 @@ describe("PathPage", () => {
 
     // 結果が横一列のチェーンで出る: ノードカード → 述語ラベル → 次のカード
     expect(await screen.findByText(predicateLabel("recipient"))).toBeTruthy();
-    expect(screen.getByRole("link", { name: START_ENTITY.label! }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: `${START_ENTITY.label}（2025年度）` }).getAttribute("href")).toBe(
       "#/entity/budget/2025/2841",
     );
     expect(screen.getByRole("link", { name: "企業年金連合会" }).getAttribute("href")).toBe(

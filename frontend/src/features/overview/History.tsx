@@ -1,4 +1,4 @@
-// トップページ再設計・第4節「年度の推移: 予算と執行(5年)」+「要求と査定」。
+// トップページ再設計・第4節「年度の推移: 予算と執行」+「要求と査定」。
 //
 // **分母は歳出予算現額(裁定B99)。** 当初予算を分母にすると執行率が
 // 100%を超えて見える年度がある——`total_budget_available`(補正予算・
@@ -60,7 +60,7 @@ function BudgetExecutionBands({
 
   return (
     <div className="jg-stack jg-stack--4">
-      <h3 className="jg-h3">予算はいくら付いて、いくら使われたか(5年分)</h3>
+      <h3 className="jg-h3">予算はいくら付いて、いくら使われたか({rows.length}年分)</h3>
       {citation ? <p className="jg-xs jg-muted">{citation}</p> : null}
       <div className="jg-history">
         {rows.map((r) => {
@@ -95,7 +95,7 @@ function BudgetExecutionBands({
           <> {latest.budget_fiscal_year}年度の執行額が「未執行」なのは、まだ執行されていないからです(執行率0%ではありません)。</>
         ) : null}
       </p>
-      <p className="jg-sm jg-ink2">{historySheetYearNote(sheetYears)}</p>
+      <p className="jg-sm jg-ink2">{historySheetYearNote(sheetYears, rows.length)}</p>
     </div>
   );
 }

@@ -221,7 +221,7 @@ CQ16(年度ごとの合計)だけを見ると「要求の96.9〜99.4%が付い�
 | CQ15 | 厚生労働省: 2025年度=113,000,000円(3事業)・2024年度=50,000,000円(1事業)。内閣府: 2025年度=20,000,000円(1事業) |
 | CQ16 | 2024年度: 要求100,000,000円/当初90,000,000円(1件)。2025年度: 要求110,000,000円/当初100,000,000円(1件) |
 | CQ17 | resolved=9,525,000円(7件)・unresolved=500,000円(1件)・bundled=200,000円(1件)・sentinel_or_nonexistent_houjin_bangou=100,000円(1件) |
-| CQ18 | GovernmentOrgan=40・Ministry=40・Expenditure=10・BudgetProject=5・Law=4・UnresolvedReference=3・LawRevision=3・ExpenditureBlock=3・AnnualBudget=3(CQ20実演のため2026年度分を追加し2→3)・Organization=1・AbolishedGovernmentOrgan=1・IndirectCost=1 |
+| CQ18 | GovernmentOrgan=49・Ministry=49・Expenditure=10・BudgetProject=5・Law=4・UnresolvedReference=3・LawRevision=3・ExpenditureBlock=3・AnnualBudget=3(CQ20実演のため2026年度分を追加し2→3)・Organization=1・AbolishedGovernmentOrgan=1・IndirectCost=1 |
 | CQ19 | 2025年度: naiveSum=2,500,000円(ブロックA+B+C)/entryOnly=1,000,000円(ブロックAのみ)/blockCount=3。**CQ12(1,007,000円=entryOnly+間接経費)とは別の値**である |
 | CQ20 | 2024年度: requestedBoth=100,000,000円・initialBoth=100,000,000円・projectsInBothYears=1・exactMatches=1(一致)。2025年度: requestedBoth=110,000,000円・initialBoth=95,000,000円・projectsInBothYears=1・exactMatches=0(不一致の実演) |
 

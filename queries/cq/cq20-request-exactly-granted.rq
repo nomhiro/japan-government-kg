@@ -30,6 +30,10 @@
 # 答えは同一だった。後者はJenaが索引で引けるが、前者は交差積を作って
 # から捨てるためである。**起動時に1回払う費用なので、この差は効く**
 # (裁定B103: `/overview`は起動時に全CQを走らせる)。
+#
+# **いちばん新しいレビューシートの年度だけを数える(裁定B137)。** 同じ事業は、シートの
+# 年度ごとに別の記録になる(`/id/budget/{シート年度}/{予算事業ID}`)。2つの年度のシートが
+# 入っている版で絞らないと、同じ事業の同じ年度を2回数える。
 PREFIX budget: <https://jgkg.norr-tech.com/def/budget#>
 SELECT ?requestYear
        (SUM(?req) AS ?requestedBoth)
@@ -37,6 +41,8 @@ SELECT ?requestYear
        (COUNT(?project) AS ?projectsInBothYears)
        (SUM(IF(?req = ?nextInitial, 1, 0)) AS ?exactMatches)
 WHERE {
+  { SELECT (MAX(?s) AS ?sheet) WHERE { ?q a budget:BudgetProject ; budget:fiscalYear ?s } }
+  ?project budget:fiscalYear ?sheet .
   ?a budget:project ?project ;
      budget:budgetFiscalYear ?requestYear ;
      budget:nextYearRequest ?req .

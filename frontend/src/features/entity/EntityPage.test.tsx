@@ -127,7 +127,7 @@ describe("EntityPage(府省: 厚生労働省。実データ)", () => {
   it("関係の一覧は<details>に畳まず、表としてそのまま見える", async () => {
     await renderMinistry();
     expect(document.querySelector("details")).toBeNull();
-    expect(screen.getByRole("link", { name: "薬事工業生産動態統計調査業務費" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "薬事工業生産動態統計調査業務費（2025年度）" })).toBeTruthy();
   });
 
   it("50件は先頭15件+「すべて見る」で残りを開ける(クライアント側の展開)", async () => {
@@ -158,7 +158,7 @@ describe("EntityPage(府省: 厚生労働省。実データ)", () => {
   it("関係の行のリンクを押すと、そのエンティティへ遷移する(#/entity/...)", async () => {
     await renderMinistry();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("link", { name: "薬事工業生産動態統計調査業務費" }));
+    await user.click(screen.getByRole("link", { name: "薬事工業生産動態統計調査業務費（2025年度）" }));
     expect(window.location.hash).toBe("#/entity/budget/2025/1735");
   });
 
@@ -407,7 +407,7 @@ describe("EntityPage(組織・法令・支出・汎用: 型分岐の配線を確
     );
     render(<EntityPage idPath="budget/2025/1/block/A" />);
     await screen.findByRole("heading", { level: 1, name: "テストブロック" });
-    expect(screen.getByRole("link", { name: "テスト事業" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "テスト事業（2025年度）" })).toBeTruthy();
   });
 
   it("廃止機関: 後継が府省(Ministry)でも、後継機関の節に出る(裁定B122)", async () => {

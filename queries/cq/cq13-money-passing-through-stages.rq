@@ -26,6 +26,10 @@
 # **同じ1,401,293,745,413円**を持つ。
 #
 # 国が実際に支払った総額はCQ12で数える(このCQは重複の在りかを見せる用途)。
+#
+# **いちばん新しいレビューシートの年度だけを数える(裁定B137)。** 同じ事業は、シートの
+# 年度ごとに別の記録になる(`/id/budget/{シート年度}/{予算事業ID}`)。2つの年度のシートが
+# 入っている版で絞らないと、同じ事業が2回並ぶ。
 PREFIX budget: <https://jgkg.norr-tech.com/def/budget#>
 PREFIX core: <https://jgkg.norr-tech.com/def/core#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -35,6 +39,7 @@ PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 # (裁定B110)。IRIはWHERE節で既に束縛されている——返していなかっただけ。
 SELECT ?project ?projectName ?blockId ?blockName ?paidByGovernment ?amount ?sourceId ?sourceName
 WHERE {
+  { SELECT (MAX(?s) AS ?sheet) WHERE { ?q a budget:BudgetProject ; budget:fiscalYear ?s } }
   ?block a budget:ExpenditureBlock ;
          budget:project ?project ;
          budget:blockId ?blockId ;
@@ -42,7 +47,8 @@ WHERE {
          budget:fundedBy ?source ;
          core:amount_jpy ?amount .
   ?source budget:blockId ?sourceId .
-  ?project skos:prefLabel ?projectName .
+  ?project budget:fiscalYear ?sheet ;
+           skos:prefLabel ?projectName .
   OPTIONAL { ?block skos:prefLabel ?blockName }
   OPTIONAL { ?source skos:prefLabel ?sourceName }
 }

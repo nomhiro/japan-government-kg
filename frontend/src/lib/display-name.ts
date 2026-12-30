@@ -49,6 +49,40 @@ export function displayName(ref: Nameable): string {
 }
 
 /**
+ * 予算事業のURI(`budget/{レビューシート年度}/{予算事業ID}`)の年度とID。
+ * 支出など、事業の下にぶら下がる記録では `null`。
+ */
+export function budgetProjectKey(idPath: string): { readonly year: number; readonly projectId: string } | null {
+  const m = /^budget\/(\d{4})\/([^/]+)$/.exec(idPath);
+  return m ? { year: Number(m[1]), projectId: m[2]! } : null;
+}
+
+/**
+ * 予算事業には、レビューシートの年度を添えた1行(裁定B137)。
+ *
+ * 同じ事業が年度ごとに別の記録になり、名前はたいてい同じである。名前だけを並べる
+ * 場所(関係の一覧・図・経路)では、どちらの年度か見分けられない。検索結果のように
+ * 年度を隣に出している場所では `displayName` を使う(2回書かない)。
+ */
+export function displayNameWithYear(ref: Nameable & { readonly id_path: string }): string {
+  const key = budgetProjectKey(ref.id_path);
+  return key ? `${displayName(ref)}（${key.year}年度）` : displayName(ref);
+}
+
+/** 同じ予算事業は、いちばん新しい年度の記録だけを残す。順番は変えない。 */
+export function newestSheetOnly<T extends { readonly id_path: string }>(hits: readonly T[]): T[] {
+  const newest = new Map<string, number>();
+  for (const h of hits) {
+    const key = budgetProjectKey(h.id_path);
+    if (key) newest.set(key.projectId, Math.max(key.year, newest.get(key.projectId) ?? 0));
+  }
+  return hits.filter((h) => {
+    const key = budgetProjectKey(h.id_path);
+    return !key || newest.get(key.projectId) === key.year;
+  });
+}
+
+/**
  * その1行が**表示名なのか、属性で見分けているだけなのか**。
  *
  * 画面側がスタイルや `aria` の言い回しを変えたいときに使う——
