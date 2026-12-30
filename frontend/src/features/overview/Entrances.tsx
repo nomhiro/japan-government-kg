@@ -37,7 +37,7 @@ export function Entrances(): JSX.Element {
           >
             <span className="jg-entrance-card__name jg-h3">{card.name}</span>
             <span className="jg-sm jg-ink2">{card.hint}</span>
-            <span className="jg-sm jg-entrance-card__cta">つながりを見る →</span>
+            <span className="jg-sm jg-entrance-card__cta">つながりを見る</span>
           </button>
         ))}
       </div>

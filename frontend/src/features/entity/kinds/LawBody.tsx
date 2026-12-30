@@ -44,14 +44,14 @@ export function LawBody({ entity }: { entity: EntityDetailResponse }): JSX.Eleme
         <Stat label="廃止状態" value={repealStatus ? enumValueLabel("repealStatus", repealStatus.value) : "—"} />
       </div>
 
-      <Section title="所管府省" eyebrow={`${jurisdictionCount}件`}>
+      <Section title="所管府省" count={`${jurisdictionCount}件`}>
         <Relationships relationships={jurisdictionByType} emptyLabel="所管府省は記録されていません。" />
       </Section>
 
       <Section
         title="根拠とする事業"
-        eyebrow={countLabel(basisFor.length, basisForTotal)}
-        note="法令の改正記録(LawRevision)はナレッジグラフ上で辺を持たないため、この一覧やグラフには現れません。"
+        count={countLabel(basisFor.length, basisForTotal)}
+        note="法令の改正記録(LawRevision)はほかの記録とのつながりが収録されていないため、この一覧や図には現れません。"
       >
         <Relationships
           relationships={{ BudgetProject: basisFor }}

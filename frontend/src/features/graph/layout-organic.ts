@@ -29,11 +29,11 @@ import type { GraphModel, ModelEdge } from "./graph-model";
 import type { GraphLayoutResult, PlacedEdge, PlacedNode } from "./types";
 
 /** 円の最小半径。これより小さくすると押せる的が44pxを大きく下回る。 */
-const MIN_R = 13;
+const MIN_R = 9;
 /** 次数で増える半径の上限。大きすぎると1つのハブが画面を占める。 */
-const MAX_EXTRA_R = 11;
+const MAX_EXTRA_R = 10;
 /** 円のあいだに空ける余白(重なり回避)。 */
-const COLLIDE_PAD = 6;
+const COLLIDE_PAD = 13;
 /** 反復回数。固定にすることで決定的になる(乱数の種も固定されている)。 */
 const DEFAULT_TICKS = 400;
 const MARGIN = 32;
@@ -207,43 +207,4 @@ export function arcBetween(s: PlacedNode, t: PlacedNode, parallelIndex = 0): str
   const mx = (x1 + x2) / 2 - uy * bulge;
   const my = (y1 + y2) / 2 + ux * bulge;
   return `M ${round(x1)} ${round(y1)} Q ${round(mx)} ${round(my)}, ${round(x2)} ${round(y2)}`;
-}
-
-/** ラベルの1行の高さ(重なり判定に使う)。 */
-const LABEL_LINE_H = 13;
-
-/**
- * 円のラベルが**互いに重ならないように縦へ逃がす量**を決める(裁定B114)。
- *
- * 力学配置は位置を構造から決めるので、ラベルの衝突までは面倒を見ない。
- * 実測(「AI」44ノード)で29個のラベルが出て、そのうち数組が重なって
- * 読めなかった。**y順に見て、直前のラベルと重なるなら下へ押す**という
- * 貪欲な方法で大半が解ける ——完全な解(ラベル配置問題)は要らない。
- *
- * 返すのは id → 縦のずれ(px)。ずれを持たないノードは0。
- */
-export function labelOffsets(
-  nodes: readonly PlacedNode[],
-  labelled: ReadonlySet<string>,
-): Map<string, number> {
-  const rows = nodes
-    .filter((n) => labelled.has(n.id))
-    .map((n) => ({ id: n.id, x: n.x + n.w, y: n.y + n.h / 2 }))
-    .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.id < b.id ? -1 : 1));
-
-  const offsets = new Map<string, number>();
-  const placed: { x: number; y: number }[] = [];
-  for (const row of rows) {
-    let y = row.y;
-    // 横が十分離れていれば重ならない(ラベルの幅は概算で120px)。
-    for (const prev of placed) {
-      if (Math.abs(prev.x - row.x) > 120) continue;
-      if (Math.abs(prev.y - y) < LABEL_LINE_H) {
-        y = prev.y + LABEL_LINE_H;
-      }
-    }
-    offsets.set(row.id, Math.round((y - row.y) * 10) / 10);
-    placed.push({ x: row.x, y });
-  }
-  return offsets;
 }

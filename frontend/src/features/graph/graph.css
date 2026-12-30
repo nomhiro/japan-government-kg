@@ -1,380 +1,140 @@
-/* レーン流れ図(裁定B106)。色・寸法は tokens.css の変数から。 */
+/* つながりの図(裁定B106・B114・B136)。色・寸法は tokens.css の変数から。
+   浮かぶ部品の見た目は ../map/map.css。 */
 
-.jg-graph-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
+.jg-graph-view { position: relative; isolation: isolate; overflow: hidden; background: var(--graph-bg); }
+.jg-graph-view--full { flex: 1 1 auto; min-height: 0; height: 100%; }
+.jg-graph-view--inline { height: min(68vh, 640px); min-height: 480px; border-radius: var(--radius-float); box-shadow: inset 0 0 0 1px var(--rule); }
 
-/* --- ツールバー ----------------------------------------------------------- */
+.jg-graph-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; user-select: none; -webkit-user-select: none; }
+.jg-graph-view--full .jg-graph-svg { touch-action: none; }
+/* 文書の中の図では、縦の指送りを文書に残す。 */
+.jg-graph-view--inline .jg-graph-svg { touch-action: pan-y; }
+.jg-graph-svg.is-dragging { cursor: grabbing; }
+.jg-graph-svg:focus-visible { outline-offset: -4px; }
 
-.jg-graph-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
+.jg-graph-view__top { position: absolute; z-index: 4; top: 80px; left: 424px; right: 16px; }
+.jg-graph-view__message { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+[data-card="true"].jg-graph-view--full > .jg-graph-view__message { left: calc(50% + 200px); }
 
-.jg-graph-toolbar__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
+.jg-graph-view--inline > .jg-graph-view__top { top: 16px; left: 16px; }
+.jg-graph-view--inline > .jg-mapcard { top: 16px; width: 360px; max-height: calc(100% - 32px); }
+.jg-graph-view--inline[data-card="true"] > .jg-graph-view__top { left: 392px; }
+@media (min-width: 900px) {
+  .jg-graph-view--inline > .jg-zoom, .jg-graph-view--inline > .jg-dock { bottom: 16px; }
+  /* 左のカードを避ける。足りない分は、列の中で折り返す。 */
+  .jg-graph-view--full[data-card="true"] > .jg-dock { max-width: calc(100% - 500px); }
+  .jg-graph-view--inline[data-card="true"] > .jg-dock { max-width: calc(100% - 468px); }
 }
+.jg-graph-view--inline .jg-pop__body { max-height: calc(max(480px, min(68vh, 640px)) - 160px); }
+/* 操作の列と拡大縮小が、狭めの図でカードに重ならないように折り返す。 */
+.jg-dock__row { flex-wrap: wrap; }
 
-.jg-graph-toolbar__group {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  border: none;
-  margin: 0;
-  padding: 0;
-}
-.jg-graph-toolbar__group legend {
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-  margin-right: var(--sp-1);
-  padding: 0;
-}
-
-.jg-graph-toolbar__btn {
-  min-height: 44px;
-  padding: 4px var(--sp-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.jg-graph-toolbar__btn[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
+@media (max-width: 899px) {
+  .jg-graph-view__top { left: 12px; right: 12px; top: 72px; }
+  .jg-graph-view--inline > .jg-graph-view__top, .jg-graph-view--inline[data-card="true"] > .jg-graph-view__top { left: 12px; top: 12px; }
+  .jg-graph-view--inline { height: 80vh; }
+  /* カードが無い間は、件数と断りが下に何行も出る。拡大縮小はその上でなく、右上に置く。 */
+  .jg-graph-view--inline > .jg-zoom { top: 64px; bottom: auto; }
+  .jg-graph-view--inline > .jg-mapcard { top: auto; width: auto; max-height: none; }
+  [data-card="true"].jg-graph-view--full > .jg-graph-view__message { left: 50%; top: 34%; }
+  .jg-dock__row { flex-wrap: nowrap; }
 }
 
-.jg-graph-toolbar__axes {
-  gap: var(--sp-2);
+/* --- 点 --------------------------------------------------------------------- */
+.jg-graph-node { cursor: pointer; transition: opacity 180ms linear; }
+.jg-graph-node:focus { outline: none; }
+.jg-graph-node.is-dim { opacity: var(--graph-dim); }
+.jg-graph-shape { transform: scale(var(--dot, 1)); }
+.jg-graph-node__dot { fill: var(--c); stroke: var(--land); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: stroke-width 140ms linear; }
+.jg-graph-node.is-context .jg-graph-node__dot { fill: var(--land); stroke: var(--c); }
+.jg-graph-node__halo { fill: var(--c); opacity: 0; transition: opacity 160ms linear; }
+.jg-graph-node.is-hovered .jg-graph-node__halo { opacity: 0.18; }
+.jg-graph-node.is-selected .jg-graph-node__halo { opacity: 0.3; }
+.jg-graph-node.is-selected .jg-graph-node__dot { stroke: var(--ink); stroke-width: 3; }
+.jg-graph-node:focus-visible .jg-graph-node__dot, .jg-graph-node:focus-visible .jg-graph-node__card { stroke: var(--focus); stroke-width: 4; }
+/* 取得しきれていないつながりがある点。 */
+.jg-graph-node__more-ring { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.jg-graph-node__dot-label {
+  fill: var(--ink); font-weight: 550;
+  /* 線や海岸の上でも読めるように、地の色で縁取る。 */
+  paint-order: stroke; stroke: var(--graph-bg); stroke-width: 3.5px; stroke-linejoin: round;
 }
+.jg-graph-node__dot-label[data-hub="true"], .jg-graph-node.is-selected .jg-graph-node__dot-label { font-weight: 700; }
+.jg-graph-node.is-context .jg-graph-node__dot-label { fill: var(--ink-2); }
 
-.jg-graph-chip {
-  min-height: 44px;
-  padding: 2px var(--sp-3);
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: transparent;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.jg-graph-chip--clear {
-  border-style: dashed;
-  color: var(--ink-2);
-}
+/* --- カード(構造・流れの配置) ------------------------------------------------ */
+.jg-graph-node__card { fill: var(--land); stroke: var(--rule-strong); stroke-width: 1; }
+.jg-graph-node:hover .jg-graph-node__card { stroke: var(--ink-2); }
+.jg-graph-node.is-center .jg-graph-node__card { stroke: var(--ink); stroke-width: 2; }
+.jg-graph-node.is-selected .jg-graph-node__card { stroke: var(--primary); stroke-width: 3; }
+.jg-graph-node__label { font-size: 12px; font-weight: 600; fill: var(--ink); pointer-events: none; }
+.jg-graph-node__type { font-size: 10px; fill: var(--muted); pointer-events: none; }
+.jg-graph-node__more { font-size: 12px; fill: var(--muted); pointer-events: none; }
+.jg-graph-node__center-tag { font-size: 11px; font-weight: 700; fill: var(--ink-2); pointer-events: none; }
+.jg-graph-node--more rect { fill: var(--surface-3); }
+.jg-graph-node--more text { font-size: 12px; font-weight: 600; fill: var(--ink); pointer-events: none; }
+.jg-graph-lane-title { font-size: 12px; font-weight: 700; fill: var(--ink-2); }
+.jg-graph-aside-divider { stroke: var(--rule-strong); stroke-dasharray: 4 3; }
 
-.jg-graph-toolbar__status {
-  color: var(--ink-2);
-}
+/* --- 線 ---------------------------------------------------------------------- */
+.jg-graph-edge { cursor: pointer; transition: opacity 180ms linear; }
+.jg-graph-edge:focus { outline: none; }
+.jg-graph-edge.is-dim { opacity: var(--graph-dim); }
+.jg-graph-edge__hit { fill: none; stroke: transparent; stroke-width: 16; }
+.jg-graph-edge__path { fill: none; stroke: var(--graph-edge); stroke-width: 1.5; vector-effect: non-scaling-stroke; transition: stroke 140ms linear; }
+.jg-graph-edge__arrow { fill: none; stroke: none; pointer-events: none; }
+.jg-graph-arrow { fill: var(--graph-edge); }
+.jg-graph-edge.is-active .jg-graph-edge__path { stroke: var(--graph-edge-strong); stroke-width: 2; }
+.jg-graph-edge:focus-visible .jg-graph-edge__path, .jg-graph-edge[aria-pressed="true"] .jg-graph-edge__path { stroke: var(--primary); stroke-width: 4; }
+.jg-graph-edge__label { font-size: 11px; font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--graph-bg); stroke-width: 4px; pointer-events: none; }
 
-/* --- 本体(SVG + インスペクタ) --------------------------------------------- */
-
-.jg-graph-view__body {
-  display: flex;
-  /* DOMの順は svg → Inspector(読み上げの順序として図が先)。
-     見た目も同じ順(図が左・インスペクタが右)にする ——
-     row-reverse にすると空のインスペクタが画面の左1/4を占め、
-     主役のグラフが右へ押し出される(実ブラウザで確認した)。 */
-  flex-direction: row;
-  gap: var(--sp-4);
-  align-items: flex-start;
-}
-
-.jg-graph-svg {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
-  height: min(78vh, 900px);
-  min-height: 420px;
-  background: var(--graph-bg);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  touch-action: none;
-  cursor: grab;
-}
-.jg-graph-svg:active {
-  cursor: grabbing;
-}
-
-.jg-graph-inspector {
-  flex: 0 0 20rem;
-  width: 20rem;
-  max-width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.jg-graph-inspector__head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.jg-graph-inspector__center-tag {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--ink-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--sp-2);
-}
-
-.jg-graph-inspector__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-.jg-graph-inspector__actions button {
-  min-height: 44px;
-  padding: 4px var(--sp-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  cursor: pointer;
-}
-.jg-graph-inspector__actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.jg-graph-inspector__section {
-  border-top: 1px solid var(--rule);
-  padding-top: var(--sp-3);
-}
-
-.jg-graph-inspector__attrs {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--sp-1) var(--sp-3);
-  margin: 0;
-}
-.jg-graph-inspector__attr {
-  display: contents;
-}
-.jg-graph-inspector__attrs dt {
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
-}
-.jg-graph-inspector__attrs dd {
-  margin: 0;
-}
-
-.jg-graph-inspector__rel-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
+/* --- 選んだ点・線の詳細 ------------------------------------------------------ */
+.jg-graph-inspector { display: flex; flex-direction: column; gap: var(--sp-4); }
+.jg-graph-inspector__head { display: flex; align-items: center; gap: var(--sp-2); }
+.jg-graph-inspector__title { font-size: 1.25rem; overflow-wrap: anywhere; }
+.jg-graph-inspector__center-tag { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+.jg-graph-inspector__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.jg-graph-inspector__section { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid var(--rule); }
+.jg-graph-inspector__attrs { margin: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.jg-graph-inspector__attrs dt { color: var(--muted); font-size: var(--fs-xs); }
+.jg-graph-inspector__attrs dd { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .jg-graph-inspector__rel-list button {
-  min-height: 44px;
-  width: 100%;
-  text-align: left;
-  padding: 4px var(--sp-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  width: 100%; min-height: 44px; padding: 0 var(--sp-3); margin-inline: calc(var(--sp-3) * -1); box-sizing: content-box; width: 100%;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink);
+  text-align: left; font-size: var(--fs-sm); cursor: pointer;
 }
-.jg-graph-inspector__rel-list button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
+.jg-graph-inspector__rel-list button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.jg-graph-inspector__rel-count { color: var(--primary); font-weight: 600; white-space: nowrap; }
+.jg-graph-inspector__rel-list button:disabled { cursor: default; }
+.jg-graph-inspector__rel-list button:disabled .jg-graph-inspector__rel-count { color: var(--muted); }
+.jg-graph-uri { overflow-wrap: anywhere; }
 
-/* --- ノード(角丸の小さなカード) -------------------------------------------- */
-
-.jg-graph-node {
-  cursor: pointer;
-  transition: opacity 120ms ease;
-}
-.jg-graph-node.is-dim {
-  opacity: var(--graph-dim);
-}
-.jg-graph-node__card {
-  fill: var(--surface);
-  stroke: var(--graph-edge);
-  stroke-width: 1;
-}
-.jg-graph-node.is-selected .jg-graph-node__card {
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-.jg-graph-node.is-center .jg-graph-node__card {
-  stroke-width: 3;
-}
-.jg-graph-node__label {
-  font-size: 12px;
-  fill: var(--ink);
-  pointer-events: none;
-}
-.jg-graph-node__type {
-  font-size: 10px;
-  fill: var(--ink-2);
-  pointer-events: none;
-}
-.jg-graph-node__more {
-  font-size: 12px;
-  fill: var(--ink-2);
-  pointer-events: none;
-}
-.jg-graph-node__center-tag {
-  font-size: 10px;
-  font-weight: 700;
-  fill: var(--ink-2);
-  pointer-events: none;
-}
-.jg-graph-node--more rect {
-  fill: var(--surface-2);
-  stroke: var(--rule);
-  stroke-dasharray: 3 2;
-}
-.jg-graph-node--more text {
-  font-size: 12px;
-  fill: var(--ink-2);
-  pointer-events: none;
-}
-
-/* --- 辺 --------------------------------------------------------------------- */
-
-.jg-graph-edge {
-  transition: opacity 120ms ease;
-}
-.jg-graph-edge.is-dim {
-  opacity: var(--graph-dim);
-}
-.jg-graph-edge__path {
-  fill: none;
-  stroke: var(--graph-edge);
-  stroke-width: 2;
-}
-.jg-graph-edge:hover .jg-graph-edge__path {
-  stroke: var(--graph-edge-strong);
-}
-.jg-graph-arrow {
-  fill: var(--graph-edge);
-}
-.jg-graph-edge__label {
-  font-size: 10px;
-  fill: var(--ink-2);
-  paint-order: stroke;
-  stroke: var(--graph-bg);
-  stroke-width: 3px;
-  pointer-events: none;
-}
-
-.jg-graph-lane-title {
-  font-size: 12px;
-  font-weight: 700;
-  fill: var(--ink-2);
-}
-.jg-graph-aside-divider {
-  stroke: var(--rule);
-  stroke-dasharray: 4 3;
-}
+/* --- 絞り込み ---------------------------------------------------------------- */
+.jg-graph-filters { display: flex; flex-direction: column; gap: var(--sp-4); }
+.jg-graph-filters fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.jg-graph-filters legend { font-size: var(--fs-sm); font-weight: 700; padding: 0; }
+.jg-graph-filters fieldset label { display: flex; align-items: center; gap: var(--sp-3); min-height: 40px; font-size: var(--fs-sm); cursor: pointer; }
+.jg-graph-filters input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); }
+.jg-graph-find > label { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 700; }
+.jg-graph-find input { min-height: 44px; padding: 0 var(--sp-4); border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 400; }
+.jg-graph-find__results { max-height: 16rem; overflow-y: auto; margin-top: var(--sp-2); }
+.jg-graph-find__results button { display: flex; flex-direction: column; width: 100%; min-height: 44px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: left; font-size: var(--fs-sm); cursor: pointer; }
+.jg-graph-find__results button:hover { background: var(--surface-2); }
+.jg-graph-find__results small { color: var(--muted); }
 
 /* --- 表(図の代替) ------------------------------------------------------------ */
-
-.jg-graph-table-wrap {
-  overflow-x: auto;
+.jg-graph-sheet {
+  position: absolute; z-index: 9; left: 16px; right: 16px; bottom: 16px; max-height: min(62%, 640px);
+  display: flex; flex-direction: column; border-radius: var(--radius-float); overflow: hidden; background: var(--glass-solid);
 }
-.jg-graph-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-}
-.jg-graph-table caption {
-  text-align: left;
-  color: var(--ink-2);
-  padding-bottom: var(--sp-2);
-}
-.jg-graph-table th,
-.jg-graph-table td {
-  border-bottom: 1px solid var(--rule);
-  padding: var(--sp-1) var(--sp-2);
-  text-align: left;
-}
-
-/* --- 400px幅でも成立させる ---------------------------------------------------- */
-
-@media (max-width: 900px) {
-  /* 図を上、インスペクタを下へ(DOMの順のまま縦に積む)。 */
-  .jg-graph-view__body {
-    flex-direction: column;
-  }
-  .jg-graph-inspector {
-    width: 100%;
-    flex: none;
-  }
-  .jg-graph-svg {
-    height: min(62vh, 620px);
-  }
-}
-
-/* 「点と線」配置(裁定B114)。円は塗りを軸の色にし、枠で選択・強調を示す。
-   カードと違って文字を内側に置けないので、**枠と大きさだけで状態を伝える**。 */
-.jg-graph-node__dot {
-  stroke: var(--paper);
-  stroke-width: 2;
-  transition: stroke 80ms linear, stroke-width 80ms linear;
-}
-
-.jg-graph-node.is-center .jg-graph-node__dot {
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-
-.jg-graph-node.is-selected .jg-graph-node__dot {
-  stroke: var(--focus);
-  stroke-width: 4;
-}
-
-.jg-graph-node__dot-label {
-  font-size: 11px;
-  fill: var(--ink-2);
-  paint-order: stroke;
-  /* 線の上に重なっても読めるように、地の色で縁取る。 */
-  stroke: var(--paper);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-}
-
-.jg-graph-node.is-center .jg-graph-node__dot-label,
-.jg-graph-node.is-selected .jg-graph-node__dot-label {
-  fill: var(--ink);
-  font-weight: 600;
-}
-.jg-graph-toolbar__group { flex-wrap: wrap; }
-.jg-graph-filters { display: flex; flex-wrap: wrap; align-items: start; gap: var(--sp-4); padding: var(--sp-3); background: var(--surface-2); border-radius: var(--radius); }
-.jg-graph-filters > details { flex: 1 1 24rem; min-width: 0; }
-.jg-graph-filters summary { cursor: pointer; min-height: 44px; padding: var(--sp-2) 0; font-weight: 700; }
-.jg-graph-filters__groups { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-2) 0; }
-.jg-graph-filters fieldset { min-width: 0; border: none; padding: 0; margin: 0; flex: 1 1 12rem; }
-.jg-graph-filters legend { font-size: var(--fs-sm); font-weight: 700; }
-.jg-graph-filters label { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; font-size: var(--fs-sm); }
-.jg-graph-find { flex: 1 1 16rem; min-width: 0; }
-.jg-graph-find > label { flex-wrap: wrap; }
-.jg-graph-find input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: var(--sp-2); }
-.jg-graph-find__results { max-height: 18rem; overflow-y: auto; }
-.jg-graph-find__results button { display: flex; flex-direction: column; width: 100%; min-height: 44px; text-align: left; padding: var(--sp-2); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); cursor: pointer; }
-.jg-graph-find__results small { color: var(--ink-2); }
-.jg-graph-uri { overflow-wrap: anywhere; }
-.jg-graph-node:focus-visible .jg-graph-node__card, .jg-graph-node:focus-visible .jg-graph-node__dot { stroke: var(--focus); stroke-width: 4; }
-.jg-graph-edge { cursor: pointer; }
-.jg-graph-edge__path { stroke-width: 3; }
-.jg-graph-edge:focus-visible .jg-graph-edge__path, .jg-graph-edge[aria-pressed="true"] .jg-graph-edge__path { stroke: var(--focus); stroke-width: 5; }
-@media (max-width: 600px) { .jg-graph-toolbar__group { max-width: 100%; } }
-.jg-graph-edge__hit { fill: none; stroke: transparent; stroke-width: 16; }
-@media (max-width: 900px) { .jg-graph-svg { touch-action: pan-y pinch-zoom; } }
+.jg-graph-sheet__head { display: flex; align-items: center; padding: var(--sp-4) var(--sp-5) var(--sp-2); }
+.jg-graph-table-wrap { overflow: auto; padding: 0 var(--sp-5) var(--sp-5); }
+.jg-graph-table { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-sm); }
+.jg-graph-table th:nth-child(1), .jg-graph-table th:nth-child(4) { width: 27%; }
+.jg-graph-table th:nth-child(2), .jg-graph-table th:nth-child(5) { width: 11%; }
+.jg-graph-table th:nth-child(3) { width: 10%; }
+.jg-graph-table td { vertical-align: top; overflow-wrap: anywhere; }
+.jg-graph-table caption { text-align: left; color: var(--muted); padding-bottom: var(--sp-2); }
+.jg-graph-table th, .jg-graph-table td { border-bottom: 1px solid var(--rule); padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; text-align: left; }
+.jg-graph-table th { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }

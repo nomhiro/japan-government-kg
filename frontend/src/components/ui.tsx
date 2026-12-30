@@ -15,6 +15,7 @@ export function Band({
   ruled = false,
   wide = false,
   full = false,
+  reading = false,
   id,
 }: {
   children: ReactNode;
@@ -22,12 +23,14 @@ export function Band({
   ruled?: boolean;
   wide?: boolean;
   full?: boolean;
+  /** 読み物の幅(裁定B136)。1行が長くなりすぎないようにする。 */
+  reading?: boolean;
   id?: string;
 }): JSX.Element {
   const band = ["jg-band", sunken ? "jg-band--sunken" : "", ruled ? "jg-band--ruled" : ""]
     .filter(Boolean)
     .join(" ");
-  const inner = ["jg-inner", wide ? "jg-inner--wide" : "", full ? "jg-inner--full" : ""]
+  const inner = ["jg-inner", wide ? "jg-inner--wide" : "", full ? "jg-inner--full" : "", reading ? "jg-inner--reading" : ""]
     .filter(Boolean)
     .join(" ");
   return (
@@ -43,14 +46,18 @@ export function Band({
  */
 export function Section({
   title,
-  eyebrow,
+  count,
+  page = false,
   source,
   note,
   actions,
   children,
 }: {
   title: string;
-  eyebrow?: string;
+  /** 件数など、見出しのすぐ右に小さく添える事実。 */
+  count?: string;
+  /** その画面の題(h1)にする。 */
+  page?: boolean;
   source?: string | null;
   note?: ReactNode;
   actions?: ReactNode;
@@ -59,9 +66,9 @@ export function Section({
   return (
     <section className="jg-section jg-stack jg-stack--4">
       <div className="jg-row jg-row--between jg-section__head">
-        <div className="jg-stack jg-stack--2">
-          {eyebrow ? <span className="jg-eyebrow">{eyebrow}</span> : null}
-          <h2 className="jg-h2">{title}</h2>
+        <div className="jg-section__title">
+          {page ? <h1 className="jg-h1">{title}</h1> : <h2 className="jg-h2">{title}</h2>}
+          {count ? <span className="jg-sm jg-muted">{count}</span> : null}
         </div>
         {actions ? <div className="jg-row jg-row--tight">{actions}</div> : null}
       </div>
@@ -140,7 +147,8 @@ export function Caveat({ children }: { children: ReactNode }): JSX.Element {
   return (
     <div className="jg-caveat jg-sm" role="note">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M12 9v4M12 17h.01M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0z" />
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
       </svg>
       <div>{children}</div>
     </div>

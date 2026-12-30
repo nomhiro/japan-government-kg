@@ -1,166 +1,102 @@
-// グラフの操作(裁定B106)。軸チップ・深さ・並べ方・ズーム・表トグル・状態行。
+// グラフの操作(裁定B106・B136)。図の上に浮かべる。
 // **押せるものだけを置く**(押しても何も起きない飾りのUIを作らない)——
 // すべて`onXxx`で親(`GraphView`)に伝え、実際の状態はそちら側が持つ。
-import type { JSX } from "react";
-import { neighborhoodStatusText, type NeighborhoodStatus } from "../../format";
+import type { JSX, ReactNode } from "react";
 import { typeLabel } from "../../labels";
-import { AXIS_ORDER, axisBgVarForType, axisColorVarForType } from "../../lib/ontology-view";
+import { AXIS_ORDER, axisColorVarForType } from "../../lib/ontology-view";
 import type { GraphLayout } from "../../router";
+import { Icon } from "../map/MapParts";
 
-export interface GraphToolbarProps {
+/** 色の凡例と強調の切り替えを兼ねる。図にある軸だけを並べる。 */
+export function AxisChips({
+  axes,
+  presentAxes,
+  onAxesChange,
+}: {
+  readonly axes: readonly string[];
+  readonly presentAxes: readonly string[];
+  readonly onAxesChange: (axes: readonly string[]) => void;
+}): JSX.Element | null {
+  const shown = AXIS_ORDER.filter((axis) => presentAxes.includes(axis) || axes.includes(axis));
+  if (shown.length === 0) return null;
+  return (
+    <div className="jg-mapchips" role="group" aria-label="軸で強調">
+      {shown.map((axis) => {
+        const active = axes.includes(axis);
+        return (
+          <button
+            key={axis}
+            type="button"
+            className="jg-mapchip"
+            aria-pressed={active}
+            onClick={() => onAxesChange(active ? axes.filter((a) => a !== axis) : [...axes, axis])}
+          >
+            <span className="jg-mapchip__dot" aria-hidden="true" style={{ background: axisColorVarForType(axis) }} />
+            {typeLabel(axis)}
+          </button>
+        );
+      })}
+      {axes.length > 0 ? (
+        <button type="button" className="jg-mapchip" onClick={() => onAxesChange([])}>
+          強調をやめる
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const LAYOUTS: readonly { readonly key: GraphLayout; readonly label: string }[] = [
+  { key: "organic", label: "点と線" },
+  { key: "graph", label: "構造" },
+  { key: "lanes", label: "流れ(レーン)" },
+];
+
+export interface GraphDockProps {
   readonly depth: number;
   readonly depthMin: number;
   readonly depthMax: number;
   readonly onDepthChange: (depth: number) => void;
   /** 深さの切り替えを出すか(既定true)。合算グラフでは深さに意味が無い。 */
   readonly showDepth?: boolean;
-
   readonly layout: GraphLayout;
   readonly onLayoutChange: (layout: GraphLayout) => void;
-
-  readonly axes: readonly string[];
-  readonly presentAxes?: readonly string[];
-  readonly onAxesChange: (axes: readonly string[]) => void;
-
-  readonly onZoomIn: () => void;
-  readonly onZoomOut: () => void;
-  readonly onFit: () => void;
-
   readonly showTable: boolean;
   readonly onToggleTable: () => void;
-
-  readonly status: NeighborhoodStatus;
+  /** 絞り込みの開閉部。 */
+  readonly filters?: ReactNode;
+  /** 件数と、図に出ていない物があるときの断り。 */
+  readonly notes?: ReactNode;
 }
 
-export function GraphToolbar(props: GraphToolbarProps): JSX.Element {
-  const {
-    depth,
-    depthMin,
-    depthMax,
-    showDepth = true,
-    onDepthChange,
-    layout,
-    onLayoutChange,
-    axes,
-    onAxesChange,
-    onZoomIn,
-    onZoomOut,
-    onFit,
-    showTable,
-    onToggleTable,
-    status,
-  } = props;
-
-  const depthOptions = Array.from({ length: depthMax - depthMin + 1 }, (_, i) => depthMin + i);
-
-  function toggleAxis(axis: string): void {
-    if (axes.includes(axis)) {
-      onAxesChange(axes.filter((a) => a !== axis));
-    } else {
-      onAxesChange([...axes, axis]);
-    }
-  }
-
+export function GraphDock(props: GraphDockProps): JSX.Element {
+  const { depth, depthMin, depthMax, showDepth = true, layout } = props;
+  const depths = Array.from({ length: depthMax - depthMin + 1 }, (_, i) => depthMin + i);
   return (
-    <div className="jg-graph-toolbar">
-      <div className="jg-graph-toolbar__row">
-        {showDepth ? (
-        <fieldset className="jg-graph-toolbar__group" aria-label="深さ">
-          <legend>深さ</legend>
-          {depthOptions.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className="jg-graph-toolbar__btn"
-              aria-pressed={d === depth}
-              onClick={() => onDepthChange(d)}
-            >
-              深さ{d}
+    <div className="jg-dock">
+      <div className="jg-dock__row">
+        <div className="jg-seg" role="group" aria-label="並べ方">
+          {LAYOUTS.map((l) => (
+            <button key={l.key} type="button" aria-pressed={layout === l.key} onClick={() => props.onLayoutChange(l.key)}>
+              {l.label}
             </button>
           ))}
-        </fieldset>
-        ) : null}
-
-        <fieldset className="jg-graph-toolbar__group" aria-label="並べ方">
-          <legend>並べ方</legend>
-          <button
-            type="button"
-            className="jg-graph-toolbar__btn"
-            aria-pressed={layout === "lanes"}
-            onClick={() => onLayoutChange("lanes")}
-          >
-            流れ(レーン)
-          </button>
-          <button
-            type="button"
-            className="jg-graph-toolbar__btn"
-            aria-pressed={layout === "graph"}
-            onClick={() => onLayoutChange("graph")}
-          >
-            構造
-          </button>
-          <button
-            type="button"
-            className="jg-graph-toolbar__btn"
-            aria-pressed={layout === "organic"}
-            onClick={() => onLayoutChange("organic")}
-          >
-            点と線
-          </button>
-        </fieldset>
-
-        <div className="jg-graph-toolbar__group" role="group" aria-label="ズーム">
-          <button type="button" className="jg-graph-toolbar__btn" onClick={onZoomOut} aria-label="縮小">
-            −
-          </button>
-          <button type="button" className="jg-graph-toolbar__btn" onClick={onFit} aria-label="全体をフィット">
-            フィット
-          </button>
-          <button type="button" className="jg-graph-toolbar__btn" onClick={onZoomIn} aria-label="拡大">
-            ＋
-          </button>
         </div>
-
-        <button
-          type="button"
-          className="jg-graph-toolbar__btn"
-          aria-pressed={showTable}
-          onClick={onToggleTable}
-        >
+        {showDepth ? (
+          <div className="jg-seg" role="group" aria-label="深さ">
+            {depths.map((d) => (
+              <button key={d} type="button" aria-pressed={d === depth} onClick={() => props.onDepthChange(d)}>
+                深さ{d}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {props.filters}
+        <button type="button" className="jg-dock__btn" aria-pressed={props.showTable} onClick={props.onToggleTable}>
+          <Icon d="M4 6h16M4 12h16M4 18h16" size={18} />
           すべての関係を表で
         </button>
       </div>
-
-      <div className="jg-graph-toolbar__row jg-graph-toolbar__axes" role="group" aria-label="軸で強調">
-        {AXIS_ORDER.filter((axis) => !props.presentAxes || props.presentAxes.includes(axis) || axes.includes(axis)).map((axis) => {
-          const active = axes.includes(axis);
-          return (
-            <button
-              key={axis}
-              type="button"
-              className="jg-graph-chip"
-              aria-pressed={active}
-              style={{
-                color: axisColorVarForType(axis),
-                background: active ? axisBgVarForType(axis) : "transparent",
-                borderColor: axisColorVarForType(axis),
-              }}
-              onClick={() => toggleAxis(axis)}
-            >
-              {typeLabel(axis)}
-            </button>
-          );
-        })}
-        {axes.length > 0 ? (
-          <button type="button" className="jg-graph-chip jg-graph-chip--clear" onClick={() => onAxesChange([])}>
-            絞り込みを解除
-          </button>
-        ) : null}
-      </div>
-
-      <p className="jg-sm jg-graph-toolbar__status" role="status">
-        {neighborhoodStatusText(status)}
-      </p>
+      {props.notes}
     </div>
   );
 }

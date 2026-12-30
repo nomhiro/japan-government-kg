@@ -17,10 +17,25 @@ body {
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
-  font-feature-settings: "palt" 1;   /* 日本語の約物を詰める */
+  -webkit-font-smoothing: antialiased;
+  /* 告知(静的HTML)の下の残り全部を、画面に渡す。告知は狭い画面で折り返すので、
+     高さを決め打ちして引かない。 */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
+#app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
-h1, h2, h3, h4 { margin: 0; line-height: var(--lh-tight); font-weight: 700; }
+/* 図が画面いっぱいになる画面。文書としては送らない(中のカードだけが送れる)。 */
+html[data-screen="map"] body { height: 100dvh; overflow: hidden; }
+
+h1, h2, h3, h4 {
+  margin: 0; line-height: var(--lh-tight); font-weight: 650;
+  font-feature-settings: "palt" 1;   /* 見出しだけ、日本語の字間を詰める */
+  text-wrap: balance;
+  word-break: auto-phrase;           /* 文節で折り返す(対応する環境だけ) */
+}
+p { text-wrap: pretty; }
 p { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 table { border-collapse: collapse; }
@@ -48,6 +63,7 @@ button { font: inherit; color: inherit; }
 }
 .jg-inner--wide { max-width: var(--content-wide); }
 .jg-inner--full { max-width: none; }
+.jg-inner--reading { max-width: 860px; }
 
 .jg-stack { display: flex; flex-direction: column; }
 .jg-stack--2 { gap: var(--sp-2); }
@@ -80,7 +96,7 @@ button { font: inherit; color: inherit; }
 .jg-scroll-x { overflow-x: auto; overscroll-behavior-x: contain; }
 
 /* --- 見出し ------------------------------------------------------------- */
-.jg-h1 { font-size: var(--fs-h1); letter-spacing: -0.02em; }
+.jg-h1 { font-size: var(--fs-h1); letter-spacing: -0.015em; line-height: 1.25; }
 .jg-h2 { font-size: var(--fs-h2); letter-spacing: -0.01em; }
 .jg-h3 { font-size: var(--fs-h3); }
 .jg-display {
@@ -92,7 +108,6 @@ button { font: inherit; color: inherit; }
 .jg-eyebrow {
   font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: var(--muted);
 }
 .jg-lead { font-size: 1.0625rem; color: var(--ink-2); max-width: 46em; }
@@ -105,56 +120,65 @@ button { font: inherit; color: inherit; }
 .jg-btn {
   display: inline-flex; align-items: center; justify-content: center;
   gap: var(--sp-2);
-  min-height: var(--tap); padding: 0 var(--sp-4);
-  border: 1px solid var(--rule-strong); border-radius: var(--radius);
-  background: var(--surface); color: var(--ink);
-  font-size: var(--fs-sm); cursor: pointer;
-  text-decoration: none;
+  min-height: var(--tap); padding: 0 var(--sp-5);
+  border: 0; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink);
+  font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+  text-decoration: none; white-space: nowrap;
+  transition: background 140ms linear, transform 140ms var(--ease);
 }
-.jg-btn:hover { background: var(--surface-2); text-decoration: none; }
-.jg-btn--primary {
-  background: var(--primary); color: var(--primary-ink); border-color: var(--primary);
-  font-weight: 700;
-}
-.jg-btn--primary:hover { filter: brightness(1.08); background: var(--primary); }
-.jg-btn--quiet { border-color: transparent; background: transparent; }
+.jg-btn:hover { background: var(--surface-3); text-decoration: none; }
+.jg-btn:active { transform: scale(0.97); }
+.jg-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.jg-btn--primary { background: var(--primary); color: var(--primary-ink); }
+.jg-btn--primary:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); }
+.jg-btn--quiet { background: transparent; }
 .jg-btn--quiet:hover { background: var(--surface-2); }
-.jg-btn--sm { min-height: 32px; padding: 0 var(--sp-3); font-size: var(--fs-xs); }
+.jg-btn--sm { min-height: 36px; padding: 0 var(--sp-4); }
 
-/* 切替(単一選択)。押されている側は反転。 */
-.jg-toggle { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
-.jg-toggle > button {
-  min-height: 36px; padding: 0 var(--sp-3);
-  border: 0; background: var(--surface); color: var(--ink-2);
-  font-size: var(--fs-xs); cursor: pointer; white-space: nowrap;
+/* 切替(単一選択)。選ばれている側が浮き上がる。 */
+.jg-toggle, .jg-seg {
+  display: inline-flex; padding: 3px; gap: 2px; flex: none;
+  border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
-.jg-toggle > button + button { border-left: 1px solid var(--rule); }
-.jg-toggle > button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.jg-toggle > button, .jg-seg > button {
+  min-height: 38px; padding: 0 var(--sp-4);
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink-2);
+  font-size: var(--fs-sm); font-weight: 550; cursor: pointer; white-space: nowrap;
+  transition: background 160ms linear, color 160ms linear;
+}
+.jg-toggle > button:hover, .jg-seg > button:hover { color: var(--ink); }
+.jg-toggle > button[aria-pressed="true"], .jg-seg > button[aria-pressed="true"] {
+  background: var(--surface); color: var(--ink); font-weight: 650;
+  box-shadow: 0 1px 3px rgb(18 33 46 / 0.18);
+}
+:root[data-theme="dark"] .jg-seg > button[aria-pressed="true"],
+:root[data-theme="dark"] .jg-toggle > button[aria-pressed="true"] { background: var(--surface-3); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .jg-seg > button[aria-pressed="true"],
+  :root:not([data-theme="light"]) .jg-toggle > button[aria-pressed="true"] { background: var(--surface-3); }
+}
 
 .jg-chip {
   display: inline-flex; align-items: center; gap: var(--sp-2);
-  min-height: 32px; padding: 0 var(--sp-3);
+  min-height: 36px; padding: 0 var(--sp-3);
   border: 1px solid var(--rule); border-radius: 999px;
-  background: var(--surface); color: var(--ink-2);
-  font-size: var(--fs-xs); cursor: pointer; white-space: nowrap;
+  background: var(--surface); color: var(--ink);
+  font-size: var(--fs-sm); cursor: pointer; white-space: nowrap;
 }
-.jg-chip[aria-pressed="false"] { opacity: 0.55; }
-.jg-chip__dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.jg-chip:hover { border-color: var(--rule-strong); }
+.jg-chip[aria-pressed="false"] { color: var(--muted); background: transparent; }
+.jg-chip[aria-pressed="false"] .jg-chip__dot { opacity: 0.4; }
+.jg-chip__dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
 /* --- 面 ----------------------------------------------------------------- */
-.jg-card {
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: var(--sp-5);
-}
+.jg-card { background: var(--surface); border-radius: var(--radius); padding: var(--sp-5); }
 .jg-card--flush { padding: 0; overflow: hidden; }
 
 /* --- フォーカス(WCAG 1.4.11: 二重リングでどの地色でも3:1を超える) ----- */
 :where(a, button, input, select, textarea, [tabindex], summary):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--ink);
 }
 /* スクロール用に tabindex を持つ器と main はリングを出さない。 */
 .jg-scroll-x:focus-visible,
@@ -171,4 +195,17 @@ main:focus-visible { outline: none; box-shadow: none; }
 .jg-sr {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (max-width: 640px) {
+  .jg-h1 { font-size: 1.625rem; }
+  .jg-display { font-size: 2.25rem; }
+  .jg-inner { padding-inline: var(--sp-4); }
+}
+
+/* 強制カラー(ハイコントラスト)では影と地の色が消える。枠線で示す。 */
+@media (forced-colors: active) {
+  .jg-omnibox__field:focus-within, .jg-chat-form:focus-within { outline: 2px solid Highlight; }
+  button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .jg-mapcard, .jg-dock, .jg-zoom, .jg-pop__body, .jg-graph-sheet, .jg-island, .jg-chat-form { border: 1px solid CanvasText; }
 }

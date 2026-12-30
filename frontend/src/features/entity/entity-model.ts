@@ -312,7 +312,7 @@ const GRAPH_CAVEAT_COMMON =
  */
 export function graphCaveatText(kind: EntityKind): string {
   if (kind === "law") {
-    return `${GRAPH_CAVEAT_COMMON} 法令の改正記録(LawRevision)はナレッジグラフ上で辺を持たないため、この近傍には現れません。`;
+    return `${GRAPH_CAVEAT_COMMON} 法令の改正記録(LawRevision)はほかの記録とのつながりが収録されていないため、この図には現れません。`;
   }
   return GRAPH_CAVEAT_COMMON;
 }

@@ -6,7 +6,7 @@
 // 検査で固定する**。
 import { describe, expect, it } from "vitest";
 import type { GraphModel, ModelEdge, ModelNode } from "./graph-model";
-import { arcBetween, labelOffsets, layoutOrganic, radiusForDegree } from "./layout-organic";
+import { arcBetween, layoutOrganic, radiusForDegree } from "./layout-organic";
 import type { PlacedNode } from "./types";
 
 function node(id: string, degree = 0): ModelNode {
@@ -162,49 +162,5 @@ describe("arcBetween", () => {
     const a = dot("a", 50, 50, 10);
     const b = dot("b", 50, 50, 10);
     expect(arcBetween(a, b)).not.toMatch(/NaN/);
-  });
-});
-
-describe("labelOffsets", () => {
-  function at(id: string, x: number, y: number): PlacedNode {
-    return {
-      id,
-      idPath: id,
-      type: "BudgetProject",
-      label: id,
-      describedBy: null,
-      axis: undefined,
-      laneKey: "what",
-      hop: 0,
-      degree: 1,
-      hasMore: false,
-      shape: "dot",
-      x,
-      y,
-      w: 26,
-      h: 26,
-    };
-  }
-
-  it("離れているラベルはずらさない", () => {
-    const offsets = labelOffsets([at("a", 0, 0), at("b", 0, 200)], new Set(["a", "b"]));
-    expect(offsets.get("a")).toBe(0);
-    expect(offsets.get("b")).toBe(0);
-  });
-
-  it("**近すぎるラベルは下へ逃がす**", () => {
-    const offsets = labelOffsets([at("a", 0, 0), at("b", 0, 4)], new Set(["a", "b"]));
-    expect(offsets.get("a")).toBe(0);
-    expect(offsets.get("b")).toBeGreaterThan(0);
-  });
-
-  it("横に十分離れていれば、縦が近くてもずらさない(重ならないため)", () => {
-    const offsets = labelOffsets([at("a", 0, 0), at("b", 400, 4)], new Set(["a", "b"]));
-    expect(offsets.get("b")).toBe(0);
-  });
-
-  it("ラベルを出さないノードは対象にしない", () => {
-    const offsets = labelOffsets([at("a", 0, 0), at("b", 0, 4)], new Set(["a"]));
-    expect(offsets.has("b")).toBe(false);
   });
 });

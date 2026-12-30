@@ -29,7 +29,7 @@ export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): 
         <Stat label="所在地" value={location || "—"} />
       </div>
 
-      <Section title="受けた支出" eyebrow={countLabel(receipts.length, receiptTotal)}>
+      <Section title="受けた支出" count={countLabel(receipts.length, receiptTotal)}>
         <Relationships
           relationships={{ Expenditure: receipts }}
           emptyLabel={emptyLabelFor(receiptTotal, "支出を受けた記録はありません。")}

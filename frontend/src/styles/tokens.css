@@ -1,17 +1,13 @@
 /* =============================================================================
-   デザイントークン(裁定B105・B106)。
-   デジタル庁デザインシステムの寸法・原則を参考にし、公式ブランド色とロゴは
-   使わない(このサイトは「政府とは無関係」と告知している)。
+   デザイントークン(裁定B105・B106・B136)。
 
-   **このアプリの色はオントロジーの6軸である。** --axis-* は
-   `src/graph-colors.ts` の `colorForAxis()` が `schema/core.yaml` の軸順から
-   導く色相と同じ設計(210°から60°刻み)を CSS 側に写したもので、
-   グラフだけでなくバッジ・見出し・凡例まで同じ色体系で塗る。
-   「色が意味を持つ」ことがこの製品の見た目の骨格である。
+   **この画面は地図である(裁定B136)。** 府省が陸、事業や法令が場所、そのあいだが海。
+   色はそこから取る。操作と詳細は地図の上に浮かべ、読む画面は静かな紙にする。
+   公式に見える色やロゴは使わない(このサイトは「政府とは無関係」と告知している)。
 
-   変数名 --paper --ink --muted --rule --signal --signal-bg --accent --surface-2
-   は旧 style.css から引き継ぐ(`graph-theme.ts` が --ink/--muted を
-   getComputedStyle で読む。裁定B95)。
+   **点の色はオントロジーの6軸である。** --axis-* は `src/graph-colors.ts` の
+   `colorForAxis()` が `schema/core.yaml` の軸順から導く色相と同じ設計(210°から
+   60°刻み)を CSS 側に写したもので、図・バッジ・凡例を同じ色体系で塗る。
 
    テーマの契約(app/theme.ts と対):
    - :root                                                    = ライト
@@ -23,27 +19,25 @@
 
 :root {
   /* --- 書体 -------------------------------------------------------------
-     Webフォントは読み込まない。日本語のNoto Sans JPは1ウェイト数百KBで、
-     この製品の価値(データの信頼性と読みやすさ)に対して割に合わない。
-     OS標準の日本語ゴシックを優先し、数字だけ tabular に揃える。 */
-  --font-sans: "Yu Gothic UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
-    "Noto Sans JP", "Meiryo", system-ui, sans-serif;
-  --font-num: "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+     Webフォントは読み込まない。日本語は1ウェイト数百KBで、読みやすさに
+     見合わない。端末にある、画面用に作られた日本語ゴシックを順に使う。 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+    "Hiragino Sans", "Noto Sans JP", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-num: var(--font-sans);
   --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Consolas", monospace;
 
-  /* --- 文字サイズ(1.25倍の階段) --------------------------------------- */
   --fs-display: 2.75rem;  /* 44px 数字ひとつで語る場面だけ */
-  --fs-h1: 1.875rem;      /* 30px */
-  --fs-h2: 1.3125rem;     /* 21px */
+  --fs-h1: 2rem;          /* 32px */
+  --fs-h2: 1.375rem;      /* 22px */
   --fs-h3: 1rem;          /* 16px */
   --fs-body: 1rem;        /* 16px 本文の下限 */
   --fs-sm: 0.875rem;      /* 14px 補助 */
-  --fs-xs: 0.75rem;       /* 12px ラベル・出典。これより小さくしない */
+  --fs-xs: 0.75rem;       /* 12px 出典。これより小さくしない */
 
-  --lh-tight: 1.25;
+  --lh-tight: 1.3;
   --lh-body: 1.7;
 
-  /* --- 余白(8pxグリッド) ---------------------------------------------- */
+  /* --- 余白(8pxグリッド) --- */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -54,144 +48,183 @@
   --sp-8: 64px;
   --sp-9: 96px;
 
-  --radius: 8px;
-  --radius-sm: 4px;
-  --radius-lg: 14px;
+  /* --- 角 --- 浮かぶ板 > 面 > 中の部品 の順に小さくする。 */
+  --radius-float: 22px;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --radius-lg: 22px;
   --tap: 44px;              /* タップ領域の下限 */
-  --content: 1200px;        /* 読み物の幅 */
-  --content-wide: 1560px;   /* 可視化の幅 */
+  --content: 1120px;        /* 読み物の幅 */
+  --content-wide: 1480px;   /* 可視化の幅 */
 
-  /* --- 地と文字 --------------------------------------------------------- */
-  --paper: #fbfbfa;         /* わずかに暖かい白 */
-  --surface: #ffffff;       /* カードの面 */
-  --surface-2: #f1f2f4;     /* 帯のtrack・沈んだ面 */
-  --surface-3: #e6e8ec;
-  --ink: #14171c;
-  --ink-2: #3d4450;         /* 副見出し */
-  --muted: #616a78;         /* 補助・出典 */
-  --rule: #d9dde3;          /* 罫線 */
-  --rule-strong: #b9c0ca;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
 
-  /* --- 主色・状態 ------------------------------------------------------- */
-  --primary: #14509b;
+  /* --- 地と文字 --- */
+  --paper: #f6f8fa;          /* 読む画面の地 */
+  --surface: #ffffff;
+  --surface-2: #ecf1f5;
+  --surface-3: #dde6ec;
+  --ink: #12212e;            /* 地図の文字の濃紺 */
+    --notice: #12212e;         /* 上の告知 */
+  --ink-2: #384b5a;
+  --muted: #546673;
+  --rule: #d6dfe6;
+  --rule-strong: #b2c0cb;
+
+  /* --- 地図 --- 海と陸。陸の縁の線は、海図の水深線の引き方を借りた。 */
+  --sea: #cfe0ec;
+    --shoal-1: #dae8f1;
+    --shoal-2: #e7f0f6;
+  --land: #ffffff;
+  --coast: #7f9cb2;
+
+  /* --- 図の上に浮かぶ部品だけに使う面 --- */
+  --glass: rgb(255 255 255 / 0.8);
+  --glass-solid: #fbfcfd;
+  --glass-edge: rgb(18 33 46 / 0.09);
+  --float: 0 1px 2px rgb(18 33 46 / 0.08), 0 10px 32px rgb(18 33 46 / 0.13);
+
+  /* --- 主色・状態 --- */
+  --primary: #0a5bc4;
   --primary-ink: #ffffff;
-  --primary-weak: #e8f0fa;
-  --accent: #14509b;        /* 旧名。リンク色として維持 */
-  --signal: #a4291c;        /* 注記・限界・エラー */
-  --signal-bg: #fdeeeb;
-  --focus: #ffd23f;
+  --primary-weak: #e2edfb;
+  --accent: #0a5bc4;         /* 旧名。リンク色として維持 */
+  --signal: #a4291c;         /* 注記・限界・エラー */
+  --signal-bg: #fcefec;
+  --focus: #0a5bc4;
   --ok: #1c6b45;
 
-  /* --- 6軸(オントロジー由来。graph-colors.ts と同じ設計) --------------
+  /* --- 6軸(オントロジー由来。graph-colors.ts と同じ設計) ---
      Agent 210° / Work 270° / Place 330° / Event 30° / MonetaryItem 90° /
      Concept 150°。UnresolvedReference は無彩色(軸の一員に見せない)。 */
-  --axis-agent: #2f6fb8;
-  --axis-agent-bg: #e9f1fa;
-  --axis-work: #6b46c1;
-  --axis-work-bg: #f0eafb;
-  --axis-place: #b8447e;
-  --axis-place-bg: #fbeaf3;
-  --axis-event: #a8631b;
-  --axis-event-bg: #fbf1e4;
-  --axis-money: #2f7d4f;
-  --axis-money-bg: #e7f4ec;
-  --axis-concept: #17786f;
-  --axis-concept-bg: #e4f3f1;
-  --axis-unresolved: #6d7480;
-  --axis-unresolved-bg: #eef0f2;
+  --axis-agent: #1c69c9;
+  --axis-agent-bg: #e4effc;
+  --axis-work: #6d3fd1;
+  --axis-work-bg: #eee8fc;
+  --axis-place: #bd2f78;
+  --axis-place-bg: #fce7f1;
+  --axis-event: #a85806;
+  --axis-event-bg: #fcefdd;
+  --axis-money: #1f7a45;
+  --axis-money-bg: #e0f4e8;
+  --axis-concept: #0b766c;
+  --axis-concept-bg: #dcf3f0;
+  --axis-unresolved: #5f6c78;
+  --axis-unresolved-bg: #e9eef2;
 
-  /* --- グラフ ----------------------------------------------------------- */
-  --graph-bg: #fdfdfc;
-  --graph-grid: #eceef1;
-  --graph-edge: #a9b1bd;
-  --graph-edge-strong: #14171c;
-  --graph-dim: 0.14;        /* 絞り込みで外れたものの不透明度 */
+  /* --- グラフ --- */
+  --graph-bg: var(--shoal-2);
+  --graph-edge: #64809a;
+  --graph-edge-strong: #12212e;
+  --graph-dim: 0.2;          /* 注目していないものの不透明度 */
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #101318;
-    --surface: #171b21;
-    --surface-2: #1f242c;
-    --surface-3: #2a3038;
-    --ink: #e9eaec;
-    --ink-2: #bcc2cc;
-    --muted: #98a0ac;
-    --rule: #2c323b;
-    --rule-strong: #414954;
+    --paper: #0e1922;
+    --surface: #162530;
+    --surface-2: #1d2f3c;
+    --surface-3: #294050;
+    --ink: #e9f0f5;
+    --notice: #294050;
+    --ink-2: #bccad5;
+    --muted: #93a6b4;
+    --rule: #263947;
+    --rule-strong: #405768;
 
-    --primary: #7fb0ee;
-    --primary-ink: #0d1117;
-    --primary-weak: #16243a;
-    --accent: #7fb0ee;
-    --signal: #f0988a;
-    --signal-bg: #2d1a17;
-    --focus: #ffd23f;
+    --sea: #0a1722;
+    --shoal-1: #0f1f2c;
+    --shoal-2: #142737;
+    --land: #1b2e3c;
+    --coast: #50718a;
+
+    --glass: rgb(24 39 51 / 0.8);
+    --glass-solid: #182733;
+    --glass-edge: rgb(233 240 245 / 0.11);
+    --float: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 36px rgb(0 0 0 / 0.42);
+
+    --primary: #82b6f7;
+    --primary-ink: #08182a;
+    --primary-weak: #1a3350;
+    --accent: #82b6f7;
+    --signal: #f2a194;
+    --signal-bg: #35201d;
+    --focus: #82b6f7;
     --ok: #6cc294;
 
-    --axis-agent: #74a9e4;
-    --axis-agent-bg: #16243a;
-    --axis-work: #a98ce8;
-    --axis-work-bg: #231c3a;
-    --axis-place: #e08ab6;
-    --axis-place-bg: #35192a;
-    --axis-event: #d9a05c;
-    --axis-event-bg: #2f2214;
-    --axis-money: #6fc08d;
-    --axis-money-bg: #14291d;
-    --axis-concept: #62bdb2;
-    --axis-concept-bg: #10292a;
-    --axis-unresolved: #9aa2ae;
-    --axis-unresolved-bg: #23272e;
+    --axis-agent: #76b0f5;
+    --axis-agent-bg: #17324f;
+    --axis-work: #b79bf7;
+    --axis-work-bg: #2b2450;
+    --axis-place: #f08fbe;
+    --axis-place-bg: #421d33;
+    --axis-event: #eeaa5a;
+    --axis-event-bg: #3a2814;
+    --axis-money: #6fcf95;
+    --axis-money-bg: #15352a;
+    --axis-concept: #5fcabd;
+    --axis-concept-bg: #0f3737;
+    --axis-unresolved: #a0b0bd;
+    --axis-unresolved-bg: #283946;
 
-    --graph-bg: #12161b;
-    --graph-grid: #1c2128;
-    --graph-edge: #57606d;
-    --graph-edge-strong: #e9eaec;
-    --graph-dim: 0.12;
+    --graph-bg: var(--shoal-1);
+    --graph-edge: #54718a;
+    --graph-edge-strong: #e9f0f5;
+    --graph-dim: 0.18;
   }
 }
 
 :root[data-theme="dark"] {
-  --paper: #101318;
-  --surface: #171b21;
-  --surface-2: #1f242c;
-  --surface-3: #2a3038;
-  --ink: #e9eaec;
-  --ink-2: #bcc2cc;
-  --muted: #98a0ac;
-  --rule: #2c323b;
-  --rule-strong: #414954;
+  --paper: #0e1922;
+  --surface: #162530;
+  --surface-2: #1d2f3c;
+  --surface-3: #294050;
+  --ink: #e9f0f5;
+    --notice: #294050;
+  --ink-2: #bccad5;
+  --muted: #93a6b4;
+  --rule: #263947;
+  --rule-strong: #405768;
 
-  --primary: #7fb0ee;
-  --primary-ink: #0d1117;
-  --primary-weak: #16243a;
-  --accent: #7fb0ee;
-  --signal: #f0988a;
-  --signal-bg: #2d1a17;
-  --focus: #ffd23f;
+  --sea: #0a1722;
+    --shoal-1: #0f1f2c;
+    --shoal-2: #142737;
+  --land: #1b2e3c;
+  --coast: #50718a;
+
+  --glass: rgb(24 39 51 / 0.8);
+  --glass-solid: #182733;
+  --glass-edge: rgb(233 240 245 / 0.11);
+  --float: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 36px rgb(0 0 0 / 0.42);
+
+  --primary: #82b6f7;
+  --primary-ink: #08182a;
+  --primary-weak: #1a3350;
+  --accent: #82b6f7;
+  --signal: #f2a194;
+  --signal-bg: #35201d;
+  --focus: #82b6f7;
   --ok: #6cc294;
 
-  --axis-agent: #74a9e4;
-  --axis-agent-bg: #16243a;
-  --axis-work: #a98ce8;
-  --axis-work-bg: #231c3a;
-  --axis-place: #e08ab6;
-  --axis-place-bg: #35192a;
-  --axis-event: #d9a05c;
-  --axis-event-bg: #2f2214;
-  --axis-money: #6fc08d;
-  --axis-money-bg: #14291d;
-  --axis-concept: #62bdb2;
-  --axis-concept-bg: #10292a;
-  --axis-unresolved: #9aa2ae;
-  --axis-unresolved-bg: #23272e;
+  --axis-agent: #76b0f5;
+  --axis-agent-bg: #17324f;
+  --axis-work: #b79bf7;
+  --axis-work-bg: #2b2450;
+  --axis-place: #f08fbe;
+  --axis-place-bg: #421d33;
+  --axis-event: #eeaa5a;
+  --axis-event-bg: #3a2814;
+  --axis-money: #6fcf95;
+  --axis-money-bg: #15352a;
+  --axis-concept: #5fcabd;
+  --axis-concept-bg: #0f3737;
+  --axis-unresolved: #a0b0bd;
+  --axis-unresolved-bg: #283946;
 
-  --graph-bg: #12161b;
-  --graph-grid: #1c2128;
-  --graph-edge: #57606d;
-  --graph-edge-strong: #e9eaec;
-  --graph-dim: 0.12;
+  --graph-bg: var(--shoal-1);
+  --graph-edge: #54718a;
+  --graph-edge-strong: #e9f0f5;
+  --graph-dim: 0.18;
 }
 
 /* ダークでフォームコントロールとスクロールバーもテーマに従わせる。 */

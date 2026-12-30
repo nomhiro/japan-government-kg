@@ -1,11 +1,11 @@
-// 共通シェル(裁定B105・B106): 告知 → ヘッダ(ワードマーク・常設の検索欄・
-// ナビ・テーマ切替)→ 本文 → フッタ。
+// 共通の枠(裁定B105・B106・B136): 告知(静的HTML)→ ヘッダ(名前・検索欄・
+// ページの切り替え・表示の切り替え)→ 本文 → フッタ。
 //
-// **旧シェルとの違い**: オムニボックスを検索ルートで隠していたのをやめた
-// (仕様§2.1は「常設」。隠していたのは旧検索ビューが自前の検索欄を持っていた
-// ための一時的な措置で、その画面はもう無い)。ナビに「データとAPI」を
-// `#/data` として入れ、フッタを全画面に付けた。
-import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+// 図の画面(トップ・検索・探索)では、ヘッダを図の上に浮かべ、フッタは図の隅の
+// 1行にする。読む画面では、ヘッダを上に留め、フッタを文書の終わりに置く。
+// 検索欄は全画面で同じ1つ。
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { LegalLinks, REPO_URL } from "../../components/LegalLinks";
 import { navigate, routeToHash, type Route } from "../../router";
 import { titleForRoute, useDocumentTitle } from "../document-title";
 import { Omnibox } from "./Omnibox";
@@ -20,7 +20,7 @@ interface NavItem {
 }
 
 const NAV: readonly NavItem[] = [
-  { label: "全体を見る", route: { name: "top" }, isActive: (r) => r.name === "top" },
+  { label: "全体を見る", route: { name: "top" }, isActive: (r) => r.name === "top" || r.name === "budget" },
   {
     label: "つながりを辿る",
     route: { name: "explore" },
@@ -32,7 +32,11 @@ const NAV: readonly NavItem[] = [
 ];
 
 const RELEASES_URL = "https://github.com/nomhiro/japan-government-kg/releases";
-const REPO_URL = "https://github.com/nomhiro/japan-government-kg";
+
+/** 図が画面いっぱいになる画面。 */
+export function isMapRoute(route: Route): boolean {
+  return route.name === "top" || route.name === "search" || route.name === "explore";
+}
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }): JSX.Element {
   const mainRef = useRef<HTMLElement>(null);
@@ -42,6 +46,12 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   // (`entity` だけは EntityPage が表示名を使って書く。document-title.ts 参照)。
   useDocumentTitle(titleForRoute(route));
 
+  const onMap = isMapRoute(route);
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-screen", onMap ? "map" : "document");
+    return () => document.documentElement.removeAttribute("data-screen");
+  }, [onMap]);
+
   // ルートが変わったら本文の先頭へ戻す。旧実装は前の画面のスクロール位置が
   // 残り、遷移したのに同じ場所を見ているように見えることがあった。
   useEffect(() => {
@@ -50,7 +60,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   }, [route]);
 
   return (
-    <div className="jg-shell">
+    <div className={`jg-shell${onMap ? " jg-shell--map" : ""}`}>
       {/* スキップは <a href="#main"> にしない —— ハッシュルータが "#main" を
           未知のハッシュとして解釈して404画面へ飛んでしまう。 */}
       <button type="button" className="jg-skip" onClick={() => mainRef.current?.focus()}>
@@ -59,6 +69,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
 
       <header className="jg-header">
         <div className="jg-header__inner">
+          <div className="jg-island jg-island--search">
           <a
             className="jg-brand"
             href={routeToHash({ name: "top" })}
@@ -89,11 +100,10 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             </span>
           </a>
 
-          <Omnibox />
-
+          <Omnibox query={route.name === "search" ? route.q : ""} />
           <button
             type="button"
-            className="jg-navtoggle jg-btn jg-btn--quiet"
+            className="jg-navtoggle"
             aria-expanded={navOpen}
             aria-controls="jg-nav"
             onClick={() => setNavOpen((v) => !v)}
@@ -101,12 +111,14 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
-            メニュー
+            <span className="jg-sr">メニュー</span>
           </button>
+          </div>
 
+          <div className={`jg-island jg-island--nav${navOpen ? " is-open" : ""}`}>
           <nav
             id="jg-nav"
-            className={`jg-nav${navOpen ? " jg-nav--open" : ""}`}
+            className="jg-nav"
             aria-label="主要なページ"
           >
             {NAV.map((item) => {
@@ -129,6 +141,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </nav>
 
           <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -136,23 +149,28 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         {children}
       </main>
 
+      {onMap ? (
+        <footer className="jg-attribution">
+          <LegalLinks />
+        </footer>
+      ) : (
       <footer className="jg-footer">
         <div className="jg-footer__inner">
           <div className="jg-stack jg-stack--2">
-            <span className="jg-eyebrow">このデータについて</span>
+            <h2 className="jg-h3">このデータについて</h2>
             <p className="jg-sm jg-ink2">
               日本国政府が公開するデータを第三者が構造化したナレッジグラフです。政府による公式なデータセットではありません。
               判断の根拠には一次資料をご確認ください。
             </p>
             <p className="jg-xs jg-muted">
-              一次資料: e-Gov法令検索 ・ 法人番号公表サイト ・ 行政事業レビュー(RS)
+              一次資料は、e-Gov法令検索、法人番号公表サイト、行政事業レビュー(RS)です。
             </p>
             <p className="jg-xs jg-muted">
               ライセンス: 公共データ利用規約(第1.0版)(PDL1.0)。編集・加工を行ったこと及びその主体の記載が必要です。
             </p>
           </div>
           <div className="jg-stack jg-stack--2">
-            <span className="jg-eyebrow">データとAPI</span>
+            <h2 className="jg-h3">データとAPI</h2>
             <a className="jg-sm" href={routeToHash({ name: "data" })} onClick={(e) => { e.preventDefault(); navigate({ name: "data" }); }}>
               データとAPIの使い方
             </a>
@@ -171,6 +189,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </div>
         </div>
       </footer>
+      )}
     </div>
   );
 }

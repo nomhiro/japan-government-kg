@@ -189,13 +189,6 @@ describe("EntityPage(府省: 厚生労働省。実データ)", () => {
     expect(writeText).toHaveBeenCalledWith(location.href);
   });
 
-  it("「つながりをグラフで見る」を押すとグラフへスクロールする(scrollIntoViewを呼ぶ)", async () => {
-    await renderMinistry();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "つながりをグラフで見る" }));
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-  });
-
   it("GraphViewへ中心(EntityRef)を渡し、GraphViewからの操作(中心移動)を配線する", async () => {
     await renderMinistry();
     expect(screen.getByTestId("graph-view-center").textContent).toBe("org/6000012070001");
@@ -278,7 +271,7 @@ describe("EntityPage(読み込み中・見つからない・失敗の各状態)"
     render(<EntityPage idPath="org/x" />);
     await screen.findByRole("alert");
     expect(screen.getByRole("alert").textContent).toContain("見つかりません");
-    expect(screen.getByRole("link", { name: /全体を見るに戻る/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "全体を見る" })).toBeTruthy();
   });
 
   it("取得が失敗したら、失敗したことをそのまま伝える(嘘をつかない)", async () => {
@@ -364,7 +357,7 @@ describe("EntityPage(組織・法令・支出・汎用: 型分岐の配線を確
     // パンくずと「所管府省」の表の両方にリンクが出る。
     expect(screen.getAllByRole("link", { name: "テスト省" }).length).toBeGreaterThan(0);
     // グラフの下の注記と、根拠とする事業の節の注記の両方に出る。
-    expect(screen.getAllByText(/改正記録.*辺を持たない/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/改正記録.*つながりが収録されていない/).length).toBeGreaterThan(0);
   });
 
   it("Expenditure: 金額・照合区分・支払先を描く", async () => {

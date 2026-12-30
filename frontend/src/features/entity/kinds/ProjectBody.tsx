@@ -67,7 +67,7 @@ export function ProjectBody({ entity }: { entity: EntityDetailResponse }): JSX.E
         />
       </div>
 
-      <Section title="根拠法令" eyebrow={`${basisLaws.length}件`}>
+      <Section title="根拠法令" count={`${basisLaws.length}件`}>
         <Relationships relationships={{ Law: basisLaws }} emptyLabel="根拠法令は記録されていません。" />
       </Section>
 
@@ -83,21 +83,21 @@ export function ProjectBody({ entity }: { entity: EntityDetailResponse }): JSX.E
         </Section>
       ) : null}
 
-      <Section title="支出" eyebrow={countLabel(expenditures.length, expenditureTotal)}>
+      <Section title="支出" count={countLabel(expenditures.length, expenditureTotal)}>
         <Relationships
           relationships={{ Expenditure: expenditures }}
           emptyLabel={emptyLabelFor(expenditureTotal, "支出の記録はありません。")}
         />
       </Section>
 
-      <Section title="年度予算" eyebrow={countLabel(annualBudgets.length, annualBudgetTotal)}>
+      <Section title="年度予算" count={countLabel(annualBudgets.length, annualBudgetTotal)}>
         <Relationships
           relationships={{ AnnualBudget: annualBudgets }}
           emptyLabel={emptyLabelFor(annualBudgetTotal, "年度ごとの予算の記録はありません。")}
         />
       </Section>
 
-      <Section title="支出先ブロック" eyebrow={countLabel(blocks.length, blockTotal)}>
+      <Section title="支出先ブロック" count={countLabel(blocks.length, blockTotal)}>
         <Relationships
           relationships={{ ExpenditureBlock: blocks }}
           emptyLabel={emptyLabelFor(blockTotal, "支出先ブロックの記録はありません。")}

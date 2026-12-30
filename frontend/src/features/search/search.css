@@ -1,62 +1,8 @@
-/* 検索結果画面(裁定なし。利用者評価「今の状態は全然ダメ」からのやり直し)。
-   値は tokens.css / ui.css の変数・部品を使う。ここで新しい色を作らない。 */
+/* 検索結果の画面と、1件を選ぶ部品。値は tokens.css / ui.css の変数を使う。 */
 
-.jg-search-form {
-  margin-bottom: var(--sp-4);
-}
-
-.jg-search-input {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--sp-4);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 1.0625rem;
-}
-
-.jg-search-results {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.jg-search-hit {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-/* 本物のリンク。クリック専用の<li>にしない——キーボードで辿ってEnterで開ける。 */
-.jg-search-hit__link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  color: inherit;
-  text-decoration: none;
-}
-.jg-search-hit__link:hover {
-  background: var(--surface-2);
-  text-decoration: none;
-}
-.jg-search-hit__label {
-  font-weight: 700;
-}
-.jg-search-hit__summary {
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-@media (max-width: 480px) {
-  .jg-search-hit__link {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sp-1);
-  }
-}
+.jg-search-list > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 650; }
+.jg-search-list > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.jg-search-list[open] > summary::after { transform: rotate(225deg) translate(-3px, -3px); }
 
 /* --- EntityPicker(検索して1件選ぶ部品。SearchPage/PathPageの両方から) --- */
 
@@ -113,25 +59,8 @@
   background: var(--surface);
 }
 
+.jg-picker__selected > .jg-btn { margin-left: auto; }
 .jg-picker__label {
   font-weight: 700;
 }
 
-/* 検索結果の一覧(グラフの下に折り畳んで置く。裁定B109)。
-   グラフが主で一覧は従だが、**消さない** —— 名前で拾いたいとき、
-   キーボードで確実に辿りたいときに要る。 */
-.jg-search-list > summary {
-  cursor: pointer;
-  padding: var(--sp-2) 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-}
-
-.jg-search-list > summary:hover {
-  color: var(--ink);
-}
-
-.jg-search-list[open] > summary {
-  margin-bottom: var(--sp-2);
-}
-.jg-search-list[open] .jg-search-results { max-height: 16rem; overflow-y: auto; }

@@ -78,56 +78,23 @@
   margin-top: 6px;
 }
 
-.jg-chat-faq {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  margin-block: var(--sp-4);
-}
-.jg-chat-faq__cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
+.jg-chat-faq { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }
+.jg-chat-faq__cards { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .jg-chat-faq__card {
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  text-align: left;
-  cursor: pointer;
-  max-width: 22rem;
+  min-height: 44px; padding: var(--sp-2) var(--sp-4); border: 0; border-radius: 22px;
+  background: var(--surface-2); color: var(--ink); font-size: var(--fs-sm); text-align: left; cursor: pointer;
 }
-.jg-chat-faq__card:hover {
-  background: var(--surface-2);
-}
+.jg-chat-faq__card:hover { background: var(--surface-3); }
 
+/* 1つの大きな欄の中に、送信を置く。 */
 .jg-chat-form {
-  display: flex;
-  gap: var(--sp-3);
-  align-items: flex-end;
-  margin-top: var(--sp-3);
+  display: flex; flex-direction: column; margin-top: var(--sp-3); padding: 8px;
+  border-radius: 26px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
-.jg-chat-input {
-  flex: 1;
-  min-width: 0;
-  padding: var(--sp-3);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  resize: vertical;
-}
+.jg-chat-form:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+.jg-chat-input { width: 100%; padding: var(--sp-3) var(--sp-4); border: 0; background: transparent; color: var(--ink); font: inherit; line-height: 1.6; resize: none; }
+.jg-chat-input:focus-visible { outline: none; }
+.jg-chat-input::placeholder { color: var(--muted); opacity: 1; }
+.jg-chat-form > .jg-btn { align-self: flex-end; }
 
-@media (max-width: 480px) {
-  .jg-chat-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .jg-chat-bubble {
-    max-width: 100%;
-  }
-}
+@media (max-width: 480px) { .jg-chat-bubble { max-width: 100%; } }

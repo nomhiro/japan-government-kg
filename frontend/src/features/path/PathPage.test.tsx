@@ -188,11 +188,11 @@ describe("PathPage", () => {
 
     render(<PathPage from="budget/2025/2841" to="org/1700150004794" />);
 
-    const notice = await screen.findByText(/この深さ・この探索量では見つかりませんでした/);
+    const notice = await screen.findByText(/調べた範囲では見つかりませんでした/);
     expect(notice.textContent).toContain("「存在しない」とは言えません");
     expect(screen.queryByText(/経路は存在しません/)).toBeNull();
     const resultArea = document.querySelector<HTMLElement>(".jg-path-result")!;
-    expect(within(resultArea).getByText(/訪問予算/).textContent).toContain("使い切りました");
+    expect(within(resultArea).getByText(/調べる件数の上限/).textContent).toContain("達しました");
   });
 
   it("**核心**(実ブラウザ確認で見つけた欠陥): `to`がURLから外れたら、古い終点のカードを残さない", async () => {

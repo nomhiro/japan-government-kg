@@ -34,6 +34,8 @@ export function titleForRoute(route: Route): string | null {
   switch (route.name) {
     case "top":
       return pageTitle("全体を見る");
+    case "budget":
+      return pageTitle("予算・資金の流れ");
     case "search":
       return route.q.trim() === ""
         ? pageTitle("探す")

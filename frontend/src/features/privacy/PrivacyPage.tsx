@@ -11,8 +11,8 @@ const UPDATED_ON = "2026年12月28日";
 
 export function PrivacyPage(): JSX.Element {
   return (
-    <Band full>
-      <Section title="集めている資料と、個人情報の扱い">
+    <Band reading>
+      <Section page title="集めている資料と、個人情報の扱い">
         <div className="jg-stack jg-stack--7">
           <p>
             このサイトは、国の機関が公開している資料(行政事業レビュー、法令、法人番号、組織の資料、政治資金収支報告書)を集め、保存しています。政府による公式のサイトではありません。

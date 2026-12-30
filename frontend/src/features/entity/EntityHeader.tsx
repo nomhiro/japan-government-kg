@@ -9,13 +9,6 @@ import { typeLabel } from "../../labels";
 import { navigate, routeToHash } from "../../router";
 import { displayLabel, kindOneLiner, type EntityKind } from "./entity-model";
 
-function scrollToGraph(): void {
-  const el = document.getElementById("graph");
-  if (el && typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-}
-
 export function EntityHeader({
   entity,
   idPath,
@@ -45,7 +38,7 @@ export function EntityHeader({
   }
 
   return (
-    <Band ruled>
+    <Band wide>
       <nav aria-label="現在位置" className="jg-row jg-row--tight jg-xs jg-muted entity-breadcrumb">
         <a
           href={routeToHash({ name: "top" })}
@@ -75,16 +68,13 @@ export function EntityHeader({
       </nav>
 
       <div className="jg-stack jg-stack--3 entity-header__body">
-        <TypeBadge type={entity.type} />
+        <div><TypeBadge type={entity.type} /></div>
         <h1 className="jg-h1">
           {displayLabel(entity)}
         </h1>
         <p className="jg-lead">{kindOneLiner(kind)}</p>
         <div className="jg-row jg-row--tight">
-          <a className="jg-btn jg-btn--primary" href={routeToHash({ name: "explore", center: idPath })}>この対象から探索を続ける →</a>
-          <button type="button" className="jg-btn" onClick={scrollToGraph}>
-            つながりをグラフで見る
-          </button>
+          <a className="jg-btn jg-btn--primary" href={routeToHash({ name: "explore", center: idPath })}>この対象から探索を続ける</a>
           <button
             type="button"
             className="jg-btn"

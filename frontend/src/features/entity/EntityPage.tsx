@@ -17,7 +17,7 @@ import { useRoute } from "../../app/useRoute";
 import { Band, Caveat, ErrorBox, Loading, Truncation } from "../../components/ui";
 import { predicateLabel, typeLabel } from "../../labels";
 import { GraphView } from "../graph/GraphView";
-import { navigate, parseGraphParams, replaceGraphParams, routeToHash, type GraphParams } from "../../router";
+import { navigate, parseGraphParams, replaceGraphParams, routeToHash, type GraphLayout, type GraphParams } from "../../router";
 import { EntityHeader } from "./EntityHeader";
 import { FactsPanel } from "./FactsPanel";
 import { breadcrumbMinistryRef, countLabel, graphCaveatText, kindOf, unfetchedIncoming } from "./entity-model";
@@ -84,7 +84,7 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
               navigate({ name: "top" });
             }}
           >
-            &larr; 全体を見るに戻る
+            全体を見る
           </a>
         </p>
       </Band>
@@ -94,7 +94,9 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
   const kind = kindOf(entity.type);
   const ministryRef = breadcrumbMinistryRef(entity);
   const centerRef: EntityRef = { id: entity.id, id_path: entity.id_path, label: entity.label, type: entity.type, described_by: entity.described_by };
-  const graphParams: GraphParams = parseGraphParams(location.hash);
+  // お金の流れを持つ型は左から右へ段で並べ、ほかは点と線で見せる(裁定B136)。
+  const defaultLayout: GraphLayout = kind === "project" || kind === "expenditure" ? "lanes" : "organic";
+  const graphParams: GraphParams = parseGraphParams(location.hash, { defaultLayout });
   const canLoadMore = entity.relationships_truncated && (limit === undefined || limit < ENTITY_RELATIONSHIPS_LIMIT.max);
 
   const unfetched = unfetchedIncoming(entity);
@@ -129,13 +131,14 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
           インスペクタに挟むと、5レーンの流れ図が幅641pxまで圧され、カードの
           文字が読めなくなる(実ブラウザで確認した)。流れ図は左右方向に読む図なので
           横幅が命であり、この画面で最も広い場所を与える。 */}
-      <Band full wide>
+      <Band wide>
         <div id="graph" className="jg-stack jg-stack--4 entity-graph-band">
-          <h2 className="jg-h2">つながりで見る</h2>
+          <h2 className="jg-h2">つながり</h2>
           <GraphView
+            frame="inline"
             center={centerRef}
             params={graphParams}
-            onParamsChange={(next) => replaceGraphParams(idPath, next)}
+            onParamsChange={(next) => replaceGraphParams(idPath, next, defaultLayout)}
             onRecenter={(nextIdPath) => navigate({ name: "entity", idPath: nextIdPath })}
             onUseAsPathStart={(nextIdPath) => navigate({ name: "path", from: nextIdPath })}
           />
@@ -143,7 +146,7 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
         </div>
       </Band>
 
-      <Band full>
+      <Band wide>
         <div className="jg-grid jg-grid--sidebar entity-layout">
           <div className="jg-stack jg-stack--7 entity-main">
             <Truncation truncated={entity.relationships_truncated} limit={entity.relationships_limit} what="この相手に向かう関係">

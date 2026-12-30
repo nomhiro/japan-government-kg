@@ -48,7 +48,7 @@ export function GraphTable({ model, graphs }: GraphTableProps): JSX.Element {
           })}
         </tbody>
       </table>
-      {model.edges.length === 0 ? <p className="jg-sm jg-muted">辺がありません。</p> : null}
+      {model.edges.length === 0 ? <p className="jg-sm jg-muted">つながりがありません。</p> : null}
     </div>
   );
 }

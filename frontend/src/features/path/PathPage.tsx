@@ -76,8 +76,8 @@ export function PathPage({ from, to }: { from?: string; to?: string }): JSX.Elem
   const unavailable = apiUnavailableReason();
   if (unavailable) {
     return (
-      <Band full>
-        <Section title="経路">
+      <Band reading>
+        <Section page title="経路">
           <ErrorBox>経路探索は準備中です。{unavailable}</ErrorBox>
         </Section>
       </Band>
@@ -91,19 +91,21 @@ export function PathPage({ from, to }: { from?: string; to?: string }): JSX.Elem
   }
 
   return (
-    <Band full>
+    <Band reading>
       <Section
+        page
         title="経路を探す"
         note={
           <span>
-            2つのエンティティ間のつながりを探します(例: 法令↔法人)。深さ{PATH_MAX_DEPTH.default}
-            ・訪問予算{PATH_VISIT_BUDGET.default}件・分岐上限{PATH_FANOUT_LIMIT.default}件までで探索します。
+            2つの記録のあいだを、つながりを伝って結びます。たとえば、ある法令とある法人です。
+            {PATH_MAX_DEPTH.default}つ先まで、最大{PATH_VISIT_BUDGET.default}件を調べます。1件から先へ辿るつながりは
+            {PATH_FANOUT_LIMIT.default}件までです。
           </span>
         }
       >
         <div className="jg-path-form">
           {from && fromResolved.status === "loading" && !start ? (
-            <Loading label="始点を解決中" />
+            <Loading label="始点を読み込み中" />
           ) : (
             <EntityPicker
               label="始点"
@@ -118,7 +120,7 @@ export function PathPage({ from, to }: { from?: string; to?: string }): JSX.Elem
             />
           )}
           {to && toResolved.status === "loading" && !goal ? (
-            <Loading label="終点を解決中" />
+            <Loading label="終点を読み込み中" />
           ) : (
             <EntityPicker
               label="終点"
@@ -171,8 +173,8 @@ function PathResultView({ res }: { res: PathResponse }): JSX.Element {
     return (
       <div className="jg-stack jg-stack--3">
         <p className="jg-sm jg-muted">
-          経路が見つかりました({res.nodes.length}ノード・訪問{res.visited}件・深さ{res.searched_depth})
-          {res.undirected ? "。辺の向きを無視して探索した経路を含みます。" : ""}
+          {res.nodes.length}件の記録を通る経路が見つかりました（{res.visited}件を調べ、{res.searched_depth}つ先まで進みました）
+          {res.undirected ? "。つながりの向きを問わずに辿っています。" : ""}
         </p>
         <div className="jg-path-chain" aria-label="見つかった経路">
           {res.nodes.map((node, i) => {
@@ -203,14 +205,14 @@ function PathResultView({ res }: { res: PathResponse }): JSX.Element {
   if (description.kind === "not-found-exhaustive") {
     return (
       <ErrorBox>
-        経路は存在しません(深さ{res.max_depth}以内・訪問予算{res.visit_budget}件まで探索を尽くしました)。
+        {res.max_depth}つ先までの範囲に、経路は存在しません。この範囲はすべて調べました。
       </ErrorBox>
     );
   }
 
   return (
     <div className="jg-stack jg-stack--2">
-      <p>この深さ・この探索量では見つかりませんでした。「存在しない」とは言えません。</p>
+      <p>調べた範囲では見つかりませんでした。「存在しない」とは言えません。</p>
       {description.reasons.length > 0 ? (
         <ul className="jg-sm jg-muted jg-path-reasons">
           {description.reasons.map((r) => (

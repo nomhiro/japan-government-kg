@@ -8,6 +8,7 @@ import type { QueryState } from "../../api/useApiQuery";
 import { predicateLabel, typeLabel } from "../../labels";
 import { axisBgVarForType, axisColorVarForType } from "../../lib/ontology-view";
 import { Amount, SourceNote } from "../../components/ui";
+import { CloseButton } from "../map/MapParts";
 import type { PlacedNode } from "./types";
 import { displayLabel } from "./graph-model";
 
@@ -43,17 +44,18 @@ export interface InspectorProps {
   readonly onRecenter: (idPath: string) => void;
   readonly onOpenDetail: (idPath: string) => void;
   readonly onUseAsPathStart?: (idPath: string) => void;
+  readonly onClose: () => void;
 }
 
 export function Inspector(props: InspectorProps): JSX.Element | null {
-  const { node, isCenter, detail, expandedTypes, onExpandType, onRecenter, onOpenDetail, onUseAsPathStart } = props;
+  const { node, isCenter, detail, expandedTypes, onExpandType, onRecenter, onOpenDetail, onUseAsPathStart, onClose } = props;
 
   if (!node) {
     return null;
   }
 
   return (
-    <aside className="jg-graph-inspector" aria-label="ノードの詳細">
+    <aside className="jg-graph-inspector" aria-label="選んだ記録の詳細">
       <div className="jg-graph-inspector__head">
         <span
           className="jg-badge"
@@ -62,22 +64,26 @@ export function Inspector(props: InspectorProps): JSX.Element | null {
           {typeLabel(node.type)}
         </span>
         {isCenter ? <span className="jg-graph-inspector__center-tag">中心</span> : null}
+        <CloseButton label="詳細を閉じる" onClick={onClose} />
       </div>
-      <h3 className="jg-h3">{displayLabel(node)}</h3>
+      <h2 className="jg-graph-inspector__title">{displayLabel(node)}</h2>
       <p className="jg-sm jg-muted">
-        接続{node.degree}件・中心から{Number.isFinite(node.hop) ? `${node.hop}ホップ` : "到達不明"}
-        {node.hasMore ? "・この先にまだ関係があります" : ""}
+        図の中で{node.degree}件とつながっています。
+        {node.hasMore ? "ほかにもつながりがあります。" : ""}
       </p>
 
       <div className="jg-graph-inspector__actions">
-        <button type="button" disabled={isCenter} onClick={() => onRecenter(node.idPath)}>
-          このノードを中心にする
-        </button>
-        <button type="button" onClick={() => onOpenDetail(node.idPath)}>
+        {/* 主な動きは1つだけ塗る。いま中心の点なら、詳しいページがそれになる。 */}
+        {!isCenter ? (
+          <button type="button" className="jg-btn jg-btn--primary" onClick={() => onRecenter(node.idPath)}>
+            ここを中心にする
+          </button>
+        ) : null}
+        <button type="button" className={`jg-btn${isCenter ? " jg-btn--primary" : ""}`} onClick={() => onOpenDetail(node.idPath)}>
           詳細ページを開く
         </button>
         {onUseAsPathStart ? (
-          <button type="button" onClick={() => onUseAsPathStart(node.idPath)}>
+          <button type="button" className="jg-btn" onClick={() => onUseAsPathStart(node.idPath)}>
             経路の始点にする
           </button>
         ) : null}
@@ -116,7 +122,7 @@ function InspectorDetail({
     <>
       {attributeKeys.length > 0 ? (
         <section className="jg-graph-inspector__section">
-          <h4 className="jg-h4">属性</h4>
+          <h3 className="jg-h3">記録されている内容</h3>
           <dl className="jg-graph-inspector__attrs">
             {attributeKeys.map((pred) => (
               <div key={pred} className="jg-graph-inspector__attr">
@@ -141,7 +147,7 @@ function InspectorDetail({
 
       {relationshipTypeKeys.length > 0 ? (
         <section className="jg-graph-inspector__section">
-          <h4 className="jg-h4">関係(型別)</h4>
+          <h3 className="jg-h3">この先のつながり</h3>
           <ul className="jg-graph-inspector__rel-list">
             {relationshipTypeKeys.map((typeKey) => {
               const group = detail.relationships[typeKey] ?? [];
@@ -149,7 +155,10 @@ function InspectorDetail({
               return (
                 <li key={typeKey}>
                   <button type="button" disabled={added} onClick={() => onExpandType(typeKey)}>
-                    {added ? "追加済み" : "この型の先を展開"}: {typeLabel(typeKey)}({group.length}件)
+                    <span>{typeLabel(typeKey)}</span>
+                    <span className="jg-graph-inspector__rel-count">
+                      {group.length}件{added ? "を図に追加済み" : "を図に足す"}
+                    </span>
                   </button>
                 </li>
               );

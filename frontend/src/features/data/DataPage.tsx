@@ -57,8 +57,8 @@ export function DataPage(): JSX.Element {
   }, [state]);
 
   return (
-    <Band full>
-      <Section title="データとAPI" eyebrow="開発者・データの出自を確かめたい方向け">
+    <Band reading>
+      <Section page title="データとAPI" note="データの出どころを確かめたい方と、開発者のためのページです。">
         <div className="jg-stack jg-stack--7">
           <div className="jg-stack jg-stack--3">
             <h3 className="jg-h3">このKGは何か</h3>

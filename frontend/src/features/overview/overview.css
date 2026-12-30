@@ -2,11 +2,14 @@
    取る。ここで新しい色を作らない——タイルの色は --axis-agent の濃淡、
    支払先の色は既存の --ok/--muted/--signal 系トーンだけを使う。 */
 
-.jg-top { padding-block: var(--sp-6) var(--sp-9); }
+.jg-top { padding-block: var(--sp-7) 0; }
+.jg-top__title { padding-bottom: var(--sp-5); }
 
 /* --- ヒーロー ------------------------------------------------------------ */
 
 .jg-hero__stats { align-items: stretch; }
+/* 3つの数字の箱は高さをそろえ、注記と出所はその下に置く。 */
+.jg-hero__stats .jg-stat { min-height: 164px; }
 
 .jg-hero__scale {
   gap: var(--sp-6);
@@ -41,17 +44,16 @@
   outline-offset: -3px;
 }
 .jg-treemap__tile rect:hover { filter: brightness(1.08); }
+/* 濃いタイルの上は主色の上の文字色、薄いタイルの上は本文の色。 */
+.jg-treemap__tile text { fill: var(--ink); }
+.jg-treemap__tile[data-strong="true"] text { fill: var(--primary-ink); }
 .jg-treemap__name {
-  fill: #fff;
   font-size: 15px;
   font-weight: 700;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 .jg-treemap__amount {
-  fill: #fff;
   font-size: 13px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 
@@ -88,9 +90,9 @@
 /* --- 資金の流れ ------------------------------------------------------------ */
 
 .jg-flow {
-  padding: var(--sp-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  padding: var(--sp-5);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
@@ -218,6 +220,8 @@
   text-align: left;
   cursor: pointer;
   background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-lg);
 }
 .jg-entrance-card:hover { background: var(--surface-2); }
 .jg-entrance-card__cta { color: var(--primary); font-weight: 700; }
@@ -245,6 +249,9 @@
   border-color: var(--rule);
 }
 
+/* 主役は数字。時点は札にせず、読める行として置く。 */
+.jg-freshness { gap: 4px var(--sp-4); }
+.jg-freshness .jg-chip { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: inherit; font-weight: 400; color: var(--ink-2); border-radius: 0; }
 .jg-freshness__date {
   font-weight: 600;
   color: var(--ink);

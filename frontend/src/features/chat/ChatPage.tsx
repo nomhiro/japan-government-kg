@@ -86,8 +86,8 @@ export function ChatPage(): JSX.Element {
 
   if (unavailable) {
     return (
-      <Band full>
-        <Section title="聞く">
+      <Band reading>
+        <Section page title="聞く">
           <ErrorBox>チャットは準備中です。{unavailable}</ErrorBox>
         </Section>
       </Band>
@@ -95,14 +95,15 @@ export function ChatPage(): JSX.Element {
   }
 
   return (
-    <Band full>
+    <Band reading>
       <Section
+        page
         title="聞く"
         note={
           <span>
-            法令・府省・予算事業・法人のつながりについて質問すると、道具(検索・エンティティ詳細・
-            近傍・経路・オントロジー)を使って調べ、その結果だけから出典付きで答えます。道具が何も
-            見つけなければ「見つからなかった」と答えます——自分の知識で補うことはしません。
+            法令・府省・予算事業・法人のつながりについて質問できます。このサイトのデータを調べ、
+            見つかった結果だけから、出典を付けて答えます。見つからなければ「見つからなかった」と答え、
+            一般の知識で補いません。
           </span>
         }
       >

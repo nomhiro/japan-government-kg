@@ -258,6 +258,22 @@ describe("SearchPage(グラフ主体。裁定B109)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /もっと表示/ })).toBeNull());
   });
 
+  it("図が後から届いても、横の一覧を作り直さない(読んでいた位置と押そうとしたボタンを保つ。裁定B136)", async () => {
+    searchMock.mockResolvedValue(FIXTURE);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    nbhdMock.mockImplementation(async (idPath: string) => {
+      await gate;
+      return nbhdFor(FIXTURE.results.find((r) => r.id_path === idPath)!);
+    });
+    render(<SearchPage q="年金" />);
+    const before = await screen.findByRole("button", { name: /もっと表示/ });
+    expect(document.querySelector(".jg-graph-node")).toBeNull();
+    release();
+    await waitFor(() => expect(document.querySelector(".jg-graph-node")).toBeTruthy());
+    expect(screen.getByRole("button", { name: /もっと表示/ })).toBe(before);
+  });
+
   it("型が1種類しか現れないときは絞り込みチップを出さない(絞り込む意味が無い)", async () => {
     const single: SearchResponse = {
       query: "厚生労働省",

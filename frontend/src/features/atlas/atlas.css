@@ -1,0 +1,79 @@
+/* トップの地図(裁定B136)。土台は ../graph/graph.css と ../map/map.css。 */
+
+/* 浅瀬。隣の島の浅瀬とは、線の太さで自然につながる。 */
+.jg-atlas-shoal { stroke-linejoin: round; pointer-events: none; }
+.jg-atlas-shoal--0 { fill: var(--shoal-1); stroke: var(--shoal-1); stroke-width: 46; }
+.jg-atlas-shoal--1 { fill: var(--shoal-2); stroke: var(--shoal-2); stroke-width: 20; }
+
+.jg-atlas-view { --graph-bg: var(--sea); }
+.jg-atlas-land { cursor: pointer; }
+.jg-atlas-land:focus { outline: none; }
+.jg-atlas-land__shape { fill: var(--land); stroke: var(--coast); stroke-width: 1.5; vector-effect: non-scaling-stroke; transition: stroke 160ms linear; }
+.jg-atlas-land:hover .jg-atlas-land__shape, .jg-atlas-land.is-linked .jg-atlas-land__shape { stroke: var(--ink); }
+.jg-atlas-land.is-selected .jg-atlas-land__shape { stroke: var(--ink); stroke-width: 3; }
+.jg-atlas-land:focus-visible .jg-atlas-land__shape { stroke: var(--focus); stroke-width: 4; }
+
+.jg-atlas-landnames { pointer-events: none; }
+.jg-atlas-landnames text { fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--land); stroke-width: 4px; stroke-linejoin: round; }
+
+.jg-atlas-links line { stroke: var(--graph-edge); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.jg-atlas-links.is-active line { stroke: var(--ink); stroke-width: 2; }
+
+.jg-atlas-place { cursor: pointer; transition: opacity 180ms linear; }
+.jg-atlas-place:focus { outline: none; }
+.jg-atlas-place.is-quiet { opacity: 0.35; }
+.jg-atlas-place__hit { fill: transparent; }
+.jg-atlas-place__dot { fill: var(--c); stroke: var(--land); stroke-width: 2; }
+.jg-atlas-place__halo { fill: var(--c); opacity: 0; transition: opacity 160ms linear; }
+.jg-atlas-place.is-hovered .jg-atlas-place__halo { opacity: 0.2; }
+.jg-atlas-place.is-selected .jg-atlas-place__halo { opacity: 0.32; }
+.jg-atlas-place.is-selected .jg-atlas-place__dot { stroke: var(--ink); }
+.jg-atlas-place:focus-visible .jg-atlas-place__dot { stroke: var(--focus); stroke-width: 4; }
+.jg-atlas-place text { fill: color-mix(in srgb, var(--c) 78%, var(--ink)); font-weight: 600; paint-order: stroke; stroke: var(--land); stroke-width: 3.5px; stroke-linejoin: round; }
+.jg-atlas-place.is-selected text, .jg-atlas-place.is-hovered text { font-weight: 700; }
+
+/* 点が現れる動き。テーマを選んだ結果として一度だけ見せる。 */
+@media (prefers-reduced-motion: no-preference) {
+  .jg-atlas-place { animation: jg-land-in 420ms var(--ease) backwards; }
+  @keyframes jg-land-in { from { opacity: 0; } }
+}
+
+.jg-atlas-key--float {
+  position: absolute; z-index: 4; right: 76px; bottom: 44px; max-width: min(560px, calc(100% - 520px));
+  padding: var(--sp-3) var(--sp-4); border-radius: 18px;
+}
+.jg-mapcard .jg-atlas-key { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--rule); }
+.jg-atlas-key {
+  font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.55;
+}
+.jg-atlas-key ul { display: flex; flex-wrap: wrap; gap: 2px var(--sp-4); color: var(--ink); font-weight: 600; }
+.jg-atlas-key li { display: inline-flex; align-items: center; gap: 6px; }
+.jg-atlas-key__land { width: 14px; height: 14px; border-radius: 50%; background: var(--land); box-shadow: 0 0 0 1.5px var(--coast); }
+.jg-atlas-key__project { width: 11px; height: 11px; border-radius: 50%; background: var(--axis-work); }
+.jg-atlas-key__law { width: 10px; height: 10px; border-radius: 3px; background: var(--axis-work); }
+
+/* --- カードの中身 ------------------------------------------------------------ */
+.jg-panel { display: flex; flex-direction: column; gap: var(--sp-5); }
+.jg-panel__title { font-size: 1.5rem; line-height: 1.35; letter-spacing: -0.01em; }
+.jg-panel__head { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.jg-panel__count { font-size: var(--fs-sm); color: var(--muted); }
+.jg-panel__group { display: flex; flex-direction: column; }
+.jg-panel__group h2 { font-size: var(--fs-h3); display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding-bottom: var(--sp-1); }
+.jg-list > li > a, .jg-list > li > button {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  width: calc(100% + var(--sp-3) * 2); min-height: 48px; padding: var(--sp-2) var(--sp-3); margin-inline: calc(var(--sp-3) * -1);
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
+  font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere;
+}
+.jg-list > li > a:hover, .jg-list > li > button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); text-decoration: none; }
+.jg-list small { font-size: var(--fs-xs); color: var(--muted); }
+.jg-more { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--primary); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.jg-more:hover { text-decoration: underline; }
+.jg-panel__links { display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding-top: var(--sp-3); }
+.jg-panel__links a { min-height: 44px; display: flex; align-items: center; font-size: var(--fs-sm); font-weight: 600; }
+.jg-panel__fine { font-size: var(--fs-xs); color: var(--muted); line-height: 1.6; display: flex; flex-direction: column; gap: var(--sp-2); }
+.jg-panel__notes { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--rule); }
+.jg-panel__notes .jg-more { font-size: inherit; min-height: 32px; }
+.jg-panel__field { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; }
+.jg-panel__field select { min-height: 44px; width: 100%; padding: 0 var(--sp-3); border: 0; border-radius: 12px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-weight: 500; }
+.jg-panel__field select option { background: var(--surface); color: var(--ink); }

@@ -82,12 +82,13 @@ export interface NeighborhoodStatus {
 }
 
 export function neighborhoodStatusText(s: NeighborhoodStatus): string {
+  // 「ノード」「辺」「分岐数」は使わない。数えている物を、そのままの言葉で言う。
   return (
-    `ノード${s.nodeCount}件・辺${s.edgeCount}件` +
-    (s.nodesTruncated ? "(ノード数の上限で一部を省略)" : "") +
-    (s.edgesTruncated ? "(エッジ数の上限で一部を省略)" : "") +
+    `記録${s.nodeCount}件・つながり${s.edgeCount}件` +
+    (s.nodesTruncated ? "（記録の数の上限で、一部を省いています）" : "") +
+    (s.edgesTruncated ? "（つながりの数の上限で、一部を省いています）" : "") +
     (s.fanoutTruncatedCount > 0
-      ? `。${s.fanoutTruncatedCount}件のノードで分岐数の上限に達しています(⋯マーク。クリックで続きを見られます)`
+      ? `。${s.fanoutTruncatedCount}件は、つながりが多いため一部だけを出しています。選ぶと続きを足せます。`
       : "")
   );
 }
@@ -110,9 +111,9 @@ export function describePathResult(res: PathResponse): PathResultDescription {
   if (res.exhaustive) return { kind: "not-found-exhaustive" };
 
   const reasons: string[] = [];
-  if (res.budget_exhausted) reasons.push(`訪問予算(${res.visit_budget}件)を使い切りました`);
-  if (res.depth_limited) reasons.push(`探索の深さ上限(${res.max_depth})に達しました`);
-  if (res.fanout_truncated) reasons.push("分岐数の上限で一部の経路を切り落としました");
+  if (res.budget_exhausted) reasons.push(`調べる件数の上限(${res.visit_budget}件)に達しました`);
+  if (res.depth_limited) reasons.push(`${res.max_depth}つ先まで調べて、その先は調べていません`);
+  if (res.fanout_truncated) reasons.push("つながりの多い記録では、一部だけを辿りました");
   return { kind: "not-found-inconclusive", reasons };
 }
 

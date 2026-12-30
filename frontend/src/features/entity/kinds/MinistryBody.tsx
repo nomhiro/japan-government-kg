@@ -39,7 +39,7 @@ export function MinistryBody({ entity }: { entity: EntityDetailResponse }): JSX.
   return (
     <div className="jg-stack jg-stack--7">
       {isAbolished ? (
-        <Section title="後継機関" eyebrow="この機関は廃止されています">
+        <Section title="後継機関" count="この機関は廃止されています">
           {successors.length > 0 ? (
             <ul className="jg-stack jg-stack--2">
               {successors.map((r) => (
@@ -62,7 +62,7 @@ export function MinistryBody({ entity }: { entity: EntityDetailResponse }): JSX.
         </Section>
       ) : null}
 
-      <Section title="所管する予算事業" eyebrow={countLabel(budgetProjects.length, budgetProjectTotal)}>
+      <Section title="所管する予算事業" count={countLabel(budgetProjects.length, budgetProjectTotal)}>
         <Relationships
           relationships={{ BudgetProject: budgetProjects }}
           emptyLabel={emptyLabelFor(budgetProjectTotal, "所管する予算事業は記録されていません。")}
