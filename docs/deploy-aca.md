@@ -249,6 +249,10 @@ scripts/build-serve-images.sh release "$IMAGE_TAG"
 は`.env`の値。ACRに積むタグ=`$IMAGE_TAG`とは別の概念であることに注意)が
 ローカルに出来る。
 
+**`az acr build` ではFuseki側のイメージを作れない**（2026-12-30に実測）。レジストリ側の
+ビルドは使わない段（`fetch-local`）まで処理し、`docker/local-release/` が無いので止まる。
+手元の `docker build`（BuildKit）で作る。APIのイメージはどちらでも作れる。
+
 ### 4.5 公開済みの版から、支払先の名前を外した版を作り直すとき(裁定B128)
 
 名前を外す規則を変えたとき、または本人の求めで名前を外すとき。元の版の
