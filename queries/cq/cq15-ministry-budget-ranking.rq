@@ -19,8 +19,8 @@
 # ためである——落とすと合計が静かに減る(その府省の予算が消える)。
 #
 # **`?y`でもGROUP BYする。** `budget:fiscalYear`はレビューシートの年度であり、
-# 実データでは5,794事業すべてが2025だが(裁定B99)、年度を固定で書き込むと
-# 来年のデータで黙って壊れる。
+# 2025年度と2026年度が並んでいる(裁定B137)。年度を固定で書き込むと
+# 次の年度のデータで黙って壊れる。
 PREFIX budget: <https://jgkg.norr-tech.com/def/budget#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SELECT ?ministry ?name ?y (SUM(?a) AS ?totalBudget) (COUNT(DISTINCT ?p) AS ?projectCount)
