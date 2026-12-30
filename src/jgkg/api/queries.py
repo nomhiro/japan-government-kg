@@ -261,7 +261,7 @@ SELECT ?entity ?type ?label ?lawNum ?prefectureName ?cityName ?fiscalYear ?minis
   OPTIONAL {{ ?entity budget:fiscalYear ?fiscalYear }}
   OPTIONAL {{ ?entity budget:ministry/skos:prefLabel ?ministryName }}
 }}
-ORDER BY ?label ?entity
+ORDER BY ?label DESC(?fiscalYear) ?entity
 LIMIT {fetch_limit}
 """
 
@@ -468,6 +468,14 @@ def _edge_pattern(entity_iri: str, direction: str) -> str:
      dcterms:rights ?license ."""
 
 
+#: 相手のレビューシートの年度。新しい順に並べる(裁定B137)。予算事業・支出などのURIは
+#: `/id/budget/{シート年度}/…`(`uris.budget_uri`)で、それ以外の相手では空文字になる。
+#: URIの順のままだと古い年度が先に並び、府省のように相手が多い記録では、上限で切った
+#: あとに新しい年度が1件も残らない。**`budget:fiscalYear`を結合して引かない** ——
+#: 支出は自分と事業の両方に年度を持つので、同じ関係が2行になる
+_NEWEST_SHEET_FIRST = 'DESC(SUBSTR(STRAFTER(STR(?other), "/id/budget/"), 1, 4))'
+
+
 def _build_relationship_edges_query(
     base_uri: str, entity_iri: str, direction: str, fetch_limit: int
 ) -> str:
@@ -483,7 +491,7 @@ def _build_relationship_edges_query(
 SELECT ("{direction}" AS ?direction) ?p ?other ?g ?source ?fetchedOn ?license WHERE {{
   {_edge_pattern(entity_iri, direction)}
 }}
-ORDER BY ?p ?other ?g
+ORDER BY ?p {_NEWEST_SHEET_FIRST} ?other ?g
 LIMIT {fetch_limit}
 """
 
@@ -915,7 +923,7 @@ SELECT ?direction ?p ?other ?g WHERE {{
   FILTER(isIRI(?other))
   FILTER(STRSTARTS(STR(?other), "{base_uri}/id/"))
 }}
-ORDER BY ?direction ?p ?other
+ORDER BY ?direction ?p {_NEWEST_SHEET_FIRST} ?other
 LIMIT {fanout_limit + 1}
 """
 

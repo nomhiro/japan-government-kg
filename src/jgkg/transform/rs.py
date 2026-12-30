@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from jgkg.transform import rs_columns
+from jgkg.transform import rs_columns, rs_layout
 from jgkg.transform.law import LawRecord
 from jgkg.transform.ministry import Ministry
 from jgkg.transform.organization import Organization
@@ -398,8 +398,8 @@ class RsParseStats:
     block_connection_rows_edge: int = 0
     block_connection_rows_indirect_cost: int = 0
     block_connection_rows_without_payload: int = 0
-    # 同じ事業で同じ項目名の間接経費行が2件以上あった件数(先頭を採り、以降を
-    # 捨てた数)。**項目名がURIの鍵である**(`uris.indirect_cost_uri`。
+    # 同じ事業で同じ項目名の間接経費行が2件以上あり、金額を足して1件にまとめた
+    # 行数(裁定B137。以前は先頭だけを採っていた)。**項目名がURIの鍵である**(`uris.indirect_cost_uri`。
     # schema/budget.yaml の IndirectCost のdocstringが(年度,事業,項目名)の
     # 一意性を実測で根拠にしている)ため、捨てずに両方emitすると1つのノードが
     # `core:amount_jpy` を2つ持ち、閉じたシェイプの `sh:maxCount 1` に違反して
@@ -407,8 +407,13 @@ class RsParseStats:
     # 黙って落とすと将来この前提が崩れたときに金額の消失が見えなくなる
     block_connection_indirect_cost_duplicate_item: int = 0
 
+    #: 裁定B137: 2026年11月からの様式を直すときに、補った・捨てた件数
+    layout: rs_layout.LayoutStats = field(default_factory=rs_layout.LayoutStats)
 
-def _group_rows(group_key: str, path: Path) -> Iterator[list[str]]:
+
+def _group_rows(
+    group_key: str, path: Path, stats: "RsParseStats | None" = None
+) -> Iterator[list[str]]:
     """指定した group_key のCSV(配布形態のzip、またはfixtureの生CSV)を読み、
 
     ヘッダをrs_columns.verify_headerで検査した後のデータ行を返す。**BOMの
@@ -426,17 +431,31 @@ def _group_rows(group_key: str, path: Path) -> Iterator[list[str]]:
                 )
             with z.open(members[0]) as raw:
                 text = io.TextIOWrapper(raw, encoding="utf-8-sig", errors="strict", newline="")
-                yield from _verified_rows(group_key, text)
+                yield from _verified_rows(group_key, text, stats)
     else:
         with path.open("r", encoding="utf-8-sig", errors="strict", newline="") as text:
-            yield from _verified_rows(group_key, text)
+            yield from _verified_rows(group_key, text, stats)
 
 
-def _verified_rows(group_key: str, text: Iterable[str]) -> Iterator[list[str]]:
+def _verified_rows(
+    group_key: str, text: Iterable[str], stats: "RsParseStats | None" = None
+) -> Iterator[list[str]]:
+    """見出しを照合してから行を返す。2026年11月からの様式は、以前の形に直して返す。"""
     reader = csv.reader(text)
     header = next(reader)
-    rs_columns.verify_header(group_key, header)
-    yield from reader
+    layout_stats = stats.layout if stats is not None else rs_layout.LayoutStats()
+    converted = rs_layout.convert(
+        group_key, tuple(header), reader, normalize_amount, layout_stats
+    )
+    if converted is None:
+        rs_columns.verify_header(group_key, header)
+        converted = reader
+    yield from converted
+
+
+def _one_line(value: str) -> str:
+    """名前の中の改行を空白1つにする。2026年度の事業名30行と法令名11行にある(実測)。"""
+    return re.sub(r"\s*\n\s*", " ", value)
 
 
 def _group_by_project_id(rows: Iterator[list[str]]) -> dict[str, list[list[str]]]:
@@ -566,7 +585,7 @@ def _basis_law_citations_for(rows_for_project: list[list[str]]) -> tuple[BasisLa
     out = []
     for r in rows_for_project:
         law_id = r[idx_id].strip() or None
-        law_title = r[idx_title].strip() or None
+        law_title = _one_line(r[idx_title].strip()) or None
         out.append(BasisLawCitation(law_id=law_id, law_title=law_title))
     return tuple(out)
 
@@ -769,28 +788,25 @@ def _indirect_costs_for(
     判定しても同じ集合になるが、**金額が無い行を作らない**ために金額列を選ぶ
     (`IndirectCostLine.amount`は`int`であり欠損を表現できない)。
 
-    同じ項目名が同じ事業に2回現れた場合は先頭を採り、件数を
-    `stats.block_connection_indirect_cost_duplicate_item` に数える(項目名が
-    URIの鍵なので、両方emitすると1ノードが2つの金額を持って閉じたシェイプに
-    違反する。同フィールドのdocstring参照)。
+    同じ項目名が同じ事業に2回現れた場合は**金額を足して1件にし**、まとめた行数を
+    `stats.block_connection_indirect_cost_duplicate_item` に数える(裁定B137)。項目名が
+    URIの鍵なので、2件にはできない。以前は先頭だけを採っていた。2025年度に重複は無く、
+    2026年度に5件ある(実測2026-12-30)。先頭だけでは、国が支払った額が足りなくなる。
     """
     spec = rs_columns.RS_FILES["payee_payment_block_connection"]
     idx_item = spec.col["indirect_item"]
     idx_amount = spec.col["indirect_amount"]
 
-    out: list[IndirectCostLine] = []
-    seen_items: set[str] = set()
+    amounts: dict[str, int] = {}
     for r in connection_rows:
         amount = normalize_amount(r[idx_amount])
         if amount is None:
             continue
         item = r[idx_item].strip()
-        if item in seen_items:
+        if item in amounts:
             stats.block_connection_indirect_cost_duplicate_item += 1
-            continue
-        seen_items.add(item)
-        out.append(IndirectCostLine(item=item, amount=amount))
-    return tuple(out)
+        amounts[item] = amounts.get(item, 0) + amount
+    return tuple(IndirectCostLine(item=i, amount=a) for i, a in amounts.items())
 
 
 def _counted_block_connection_rows(
@@ -898,7 +914,10 @@ def _expenditures_for(
 
 
 def parse_rs(
-    paths: Mapping[str, Path], stats: RsParseStats | None = None
+    paths: Mapping[str, Path],
+    stats: RsParseStats | None = None,
+    *,
+    sheet_year: str | None = None,
 ) -> Iterator[RsRow]:
     """RSの複数ファイルを読み、project_idで結合した `RsRow` を生成する。
 
@@ -914,6 +933,9 @@ def parse_rs(
     空になる。**空の理由は`stats.block_connection_read`で区別できる**
     (OPTIONAL_GROUPSのdocstring参照。「渡していないから空」を「データに
     無いから空」と混同させない)。
+
+    `sheet_year` を渡すと、project_summaryの事業年度がその年度でない行で止まる
+    (年度の違うファイルを混ぜて結合しないため。結合の鍵は事業IDだけである)。
 
     `stats` に `RsParseStats` を渡すと、`build_projects` が受け取れない
     parse段階の欠損件数(`payee_rows_missing_amount`)がそこに書き込まれる
@@ -936,8 +958,13 @@ def parse_rs(
     order: list[str] = []
     for row in _group_rows("project_summary", paths["project_summary"]):
         pid = row[idx_pid]
+        if sheet_year is not None and row[idx_fy] != sheet_year:
+            raise rs_columns.ColumnLayoutError(
+                f"project_summary: {sheet_year}年度のファイルに{row[idx_fy]!r}年度の行がある"
+                f"(事業{pid})"
+            )
         if pid not in spine:
-            spine[pid] = (row[idx_name], row[idx_ministry], row[idx_fy])
+            spine[pid] = (_one_line(row[idx_name]), row[idx_ministry], row[idx_fy])
             order.append(pid)
         else:
             # project_summaryも「1事業=複数行」構造を持つ(task-7-review.md
@@ -948,12 +975,14 @@ def parse_rs(
             # 無いので誰も数えられない」記録になる(欠陥型4)
             st.project_summary_duplicate_rows += 1
 
-    budget_by_pid = _group_by_project_id(_group_rows("budget_summary", paths["budget_summary"]))
+    budget_by_pid = _group_by_project_id(
+        _group_rows("budget_summary", paths["budget_summary"], st)
+    )
     law_by_pid = _group_by_project_id(
         _group_rows("policy_measure_laws_and_regulations", paths["policy_measure_laws_and_regulations"])
     )
     payee_by_pid = _group_by_project_id(
-        _group_rows("payee_payment_information", paths["payee_payment_information"])
+        _group_rows("payee_payment_information", paths["payee_payment_information"], st)
     )
 
     # 裁定B97: 任意グループ。無ければ空の辞書のまま進む(blocks/indirect_costsが

@@ -237,6 +237,9 @@ export function DataPage(): JSX.Element {
                   </table>
                 </div>
                 <p className="jg-xs jg-muted">
+                  予算事業と、その支出・年度予算・支出先ブロックは、レビューシートの年度ごとに1件と数えています。
+                </p>
+                <p className="jg-xs jg-muted">
                   この画面の数字を集計した時刻: {state.data.computed_at}
                   (APIプロセスが起動時に集計した時刻です。KGそのものの更新時刻ではありません)
                 </p>

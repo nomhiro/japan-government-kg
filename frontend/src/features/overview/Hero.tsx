@@ -32,6 +32,8 @@ export interface HeroProps {
   fiscalYear: number | null;
   currentMinistries: MinistryBudget[];
   budgetAndExecution: BudgetAndExecution[];
+  /** 収録しているレビューシートの年度。件数がどの年度を合わせたものかを書くために使う。 */
+  sheetYears?: number[];
   governmentPaid: GovernmentPaidTotal[];
   naiveSumVsEntryOnly: NaiveSumVsEntryOnly[];
   typeCounts: TypeCount[];
@@ -72,6 +74,7 @@ export function Hero({
   fiscalYear,
   currentMinistries,
   budgetAndExecution,
+  sheetYears = [],
   governmentPaid,
   naiveSumVsEntryOnly,
   typeCounts,
@@ -201,6 +204,11 @@ export function Hero({
           <span className="jg-xs jg-muted">{typeLabel("Expenditure")}</span>
         </span>
       </div>
+      {sheetYears.length > 1 ? (
+        <p className="jg-xs jg-muted">
+          予算事業と支出の件数は、{sheetYears.join("・")}年度のレビューシートを合わせたものです。同じ事業も年度ごとに1件と数えています。
+        </p>
+      ) : null}
       {scaleCountSource ? <p className="jg-xs jg-muted">{scaleCountSource}</p> : null}
     </div>
   );

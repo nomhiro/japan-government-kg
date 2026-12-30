@@ -16,6 +16,7 @@ import {
   historyRowYearLabel,
   historySheetYearNote,
   latestFiscalYear,
+  latestSheetRows,
   localNameFromIri,
   ministriesForFiscalYear,
   ministryDisplayName,
@@ -395,20 +396,20 @@ describe("historyRowYearLabel", () => {
 
 describe("historySheetYearNote", () => {
   it("シートが1種類のとき、その年度のシートが記録しているという文になる", () => {
-    expect(historySheetYearNote([2025])).toBe(
+    expect(historySheetYearNote([2025], 5)).toBe(
       "この5年分は2025年度のレビューシートが記録しているものです。年度ごとに別のシートを取ってきて並べたのではありません。",
     );
   });
 
   it("**核心**: シートが2種類以上のとき、単一シートの断言(偽になる文)ではなく混在を正直に書く", () => {
-    const text = historySheetYearNote([2024, 2025]);
+    const text = historySheetYearNote([2024, 2025], 11);
     expect(text).not.toContain("この5年分は2024年度のレビューシートが記録しているもの");
     expect(text).not.toContain("この5年分は2025年度のレビューシートが記録しているもの");
     expect(text).toContain("2024・2025年度");
   });
 
   it("年度が1件も無ければ空文字", () => {
-    expect(historySheetYearNote([])).toBe("");
+    expect(historySheetYearNote([], 0)).toBe("");
   });
 });
 
@@ -590,5 +591,19 @@ describe("OVERVIEW_UNAVAILABLE_TEXT", () => {
 
   it("利用者に内部事情(503・起動時の集約)を説明しない(「503」「起動」等を含まない)", () => {
     expect(OVERVIEW_UNAVAILABLE_TEXT).not.toMatch(/503|起動|集約/);
+  });
+});
+
+describe("latestSheetRows", () => {
+  it("2枚のシートが同じ会計年度を持つとき、新しいシートの行だけにする(裁定B137)", () => {
+    const row = (sheet_year: number, budget_fiscal_year: number) =>
+      ({ sheet_year, budget_fiscal_year }) as BudgetAndExecution;
+    const rows = [row(2025, 2024), row(2025, 2025), row(2026, 2024), row(2026, 2025), row(2026, 2026)];
+    expect(latestSheetRows(rows).map((r) => [r.sheet_year, r.budget_fiscal_year])).toEqual([
+      [2026, 2024],
+      [2026, 2025],
+      [2026, 2026],
+    ]);
+    expect(latestSheetRows([])).toEqual([]);
   });
 });

@@ -113,7 +113,7 @@ describe("ChatPage", () => {
 
     expect(await screen.findByText(response.answer)).toBeTruthy();
     expect(screen.getByText("調べたエンティティ(1件)")).toBeTruthy();
-    expect(screen.getByText("①国民年金基金等給付費負担金")).toBeTruthy();
+    expect(screen.getByText(/^①国民年金基金等給付費負担金（\d{4}年度）$/)).toBeTruthy();
     expect(screen.getByText(/根拠にした語彙/)).toBeTruthy();
     expect(screen.getByText("道具の呼び出し履歴(1件)")).toBeTruthy();
 

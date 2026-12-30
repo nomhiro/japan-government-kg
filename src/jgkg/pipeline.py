@@ -19,8 +19,10 @@ Pythonソースへ文字列展開しており、(a) houjin-bangou 以外のソ�
 そのまま渡せるCLIをコードとして持ち、テストで固定する。
 """
 import argparse
+import dataclasses
 import datetime
 import json
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Literal
@@ -284,6 +286,12 @@ class PipelineReport(BaseModel):
     # 据え置き元の実際の値は前リリースのreportを参照する。
     # =========================================================================
     budget_projects: int | None = None
+    #: シートの年度ごとの事業数(裁定B137)。合計だけでは、片方の年度が減っても気づけない
+    budget_projects_by_sheet_year: dict[str, int] | None = None
+    #: 2026年11月からの様式を直すときに、補った・捨てた件数(`rs_layout.LayoutStats`)
+    budget_layout_adjustments: dict[str, int] | None = None
+    #: 同じ事業・同じ項目名の間接経費を、足して1件にまとめた行数
+    budget_indirect_costs_merged: int | None = None
     budget_expenditures: int | None = None
     budget_expenditures_bundled: int | None = None
     budget_recipients_sentinel: int | None = None
@@ -869,13 +877,14 @@ def _append_carried_graph(
     carried_over.append(graph_uri_str)
 
 
-def _rs_group_paths(fetched_on: datetime.date) -> dict[str, Path]:
-    """指定日のrs-systemスナップショット群を、ファイル名からグループキーへ逆引きする。
+def _rs_paths_by_year(fetched_on: datetime.date) -> dict[str, dict[str, Path]]:
+    """指定日のrs-systemの原本を、シートの年度ごと・グループキーごとに分ける(裁定B137)。
 
-    **年(`{year}`)をファイル名から推測しない**(rs-systemの`fetched_on`は
-    「取得した日」であり、ファイル名に埋め込まれた事業年度とは無関係の
-    概念 — advisorレビュー指摘)。`rs_system.RS_GROUP_FILENAMES`のテンプレート
-    と文字列としてパターン照合するだけで、年の値そのものは使わない。
+    **年度はファイル名から読み、`parse_rs(sheet_year=...)` が中身の事業年度と照合する。**
+    以前は年度を見ずに種類ごとの最初の1本を採っていたので、同じ取得日に2つの年度が
+    あると、片方だけを黙って読んだ。種類がそろっていなければ、年度を混ぜて読んだ。
+
+    必須の種類が欠けた年度が1つでもあれば止める。別の年度のファイルで埋めない。
     """
     snapshots = [s for s in lake.list_snapshots("rs-system") if s.fetched_on == fetched_on]
     if not snapshots:
@@ -883,42 +892,70 @@ def _rs_group_paths(fetched_on: datetime.date) -> dict[str, Path]:
             f"rs-systemのスナップショットが無い(取得日 {fetched_on.isoformat()})。"
             " 先にコネクタで取得する"
         )
-    paths: dict[str, Path] = {}
+    by_year: dict[str, dict[str, Path]] = {}
     for snap in snapshots:
         stem = snap.path.name.removesuffix(".zip")
         for group, template in rs_system.RS_GROUP_FILENAMES.items():
-            if group in paths:
-                continue
             prefix, marker, suffix = template.partition("{year}")
-            if not marker:
-                continue  # テンプレートに{year}が無い(実データには存在しない形)
-            if not (stem.startswith(prefix) and stem.endswith(suffix)):
+            if not (marker and stem.startswith(prefix) and stem.endswith(suffix)):
                 continue
-            year_part = stem[len(prefix): len(stem) - len(suffix)]
-            if year_part.isdigit():
-                paths[group] = snap.path
+            year = stem[len(prefix) : len(stem) - len(suffix)]
+            if year.isdigit():
+                by_year.setdefault(year, {})[group] = snap.path
                 break
-    missing = [g for g in rs_mod.REQUIRED_GROUPS if g not in paths]
-    if missing:
+
+    detected = f" 検出したファイル: {sorted(s.path.name for s in snapshots)}"
+    if not by_year:
         raise FileNotFoundError(
-            f"rs-systemの必須ファイルが無い(取得日 {fetched_on.isoformat()}): {missing}。"
-            f" 検出したファイル: {sorted(s.path.name for s in snapshots)}"
+            f"rs-systemの必須ファイルが無い(取得日 {fetched_on.isoformat()})。{detected}"
         )
-    # **裁定B97: 任意グループ(payee_payment_block_connection)はレイクに
-    # あればそのまま`paths`に入っている**(このループはグループを区別せず
-    # テンプレート照合で埋めるため)。無ければ落とさないが、黙って進むと
-    # 資金の流れ(ブロック・間接経費)が丸ごと欠けたリリースが警告なしに
-    # 通ってしまう —— 29.9兆円の重複を除く手段そのものが消えるので、
-    # 実行ログに残す(件数はPipelineReportのbudget_blocks等が持つ)
-    optional_missing = [g for g in rs_mod.OPTIONAL_GROUPS if g not in paths]
-    if optional_missing:
-        print(
-            f"警告: rs-systemの任意ファイルが無い(取得日 {fetched_on.isoformat()}):"
-            f" {optional_missing}。資金の流れ(支出先ブロック・国自らが支出する"
-            "間接経費)はこのリリースに含まれない"
-            f" 検出したファイル: {sorted(s.path.name for s in snapshots)}"
+    for year, paths in sorted(by_year.items()):
+        missing = [g for g in rs_mod.REQUIRED_GROUPS if g not in paths]
+        if missing:
+            raise FileNotFoundError(
+                f"rs-systemの必須ファイルが無い(取得日 {fetched_on.isoformat()}、"
+                f"{year}年度): {missing}。{detected}"
+            )
+        # **裁定B97: 任意グループは、無くても落とさないが黙って進まない。**
+        # 資金の流れが丸ごと欠けると、段の重複を除く手段が消える
+        optional_missing = [g for g in rs_mod.OPTIONAL_GROUPS if g not in paths]
+        if optional_missing:
+            print(
+                f"警告: rs-systemの任意ファイルが無い(取得日 {fetched_on.isoformat()}、"
+                f"{year}年度): {optional_missing}。資金の流れ(支出先ブロック・国自らが支出する"
+                f"間接経費)はこのリリースに含まれない{detected}"
+            )
+    # 一部の年度にだけ資金の流れがある版は、年度を比べると誤る
+    with_flow = {y for y, paths in by_year.items() if "payee_payment_block_connection" in paths}
+    if with_flow and with_flow != set(by_year):
+        raise FileNotFoundError(
+            f"資金の流れのファイルが、一部の年度にしか無い(取得日 {fetched_on.isoformat()}):"
+            f" あり={sorted(with_flow)} 全体={sorted(by_year)}"
         )
-    return paths
+    return dict(sorted(by_year.items()))
+
+
+def _rs_group_paths(fetched_on: datetime.date, year: str | None = None) -> dict[str, Path]:
+    """1つの年度の原本。2つ以上の年度があるのに `year` を渡さなければ止まる。"""
+    by_year = _rs_paths_by_year(fetched_on)
+    if year is None:
+        if len(by_year) != 1:
+            raise ValueError(
+                f"取得日 {fetched_on.isoformat()} に複数の年度がある({sorted(by_year)})。"
+                " 年度を指定する"
+            )
+        (year,) = by_year
+    return by_year[year]
+
+
+def _parse_rs_all_years(
+    by_year: Mapping[str, dict[str, Path]], stats: rs_mod.RsParseStats
+) -> list[rs_mod.RsRow]:
+    return [
+        row
+        for year, paths in by_year.items()
+        for row in rs_mod.parse_rs(paths, stats=stats, sheet_year=year)
+    ]
 
 
 def _all_corporations_membership_test(
@@ -1052,7 +1089,7 @@ def _expenditure_block_amount_mismatches(clean: Dataset) -> list[str]:
                 f"budget:ExpenditureBlock {block} の金額が{int(block_amount)}円だが、"
                 f"budget:inBlockで結び付く支出の合計は{int(total)}円"
                 "(裁定B97の不変条件が崩れている —— 一次データでは"
-                "19,125ブロック全件で一致するので、取り込みが支出を"
+                "全ブロックで一致するので、取り込みが支出を"
                 "誤ったブロックに割り当てた疑いが強い)"
             )
     # **検査した件数も返す(実装者の設計に揃えた。裁定B99のレビュー)。**
@@ -1109,7 +1146,7 @@ def _annual_budget_identity_mismatches(clean: Dataset) -> tuple[list[str], int]:
                 f"{parts[1]}円+前年度からの繰越し{parts[2]}円+予備費等{parts[3]}円"
                 f"={sum(parts)}円だが、歳出予算現額は{int(total)}円"
                 "(裁定B99の恒等式が崩れている —— 一次データでは集計行"
-                "23,036件全件で差0円なので、列を取り違えた疑いが強い)"
+                "全件で差0円なので、列を取り違えた疑いが強い)"
             )
     return mismatches, checked
 
@@ -1603,7 +1640,7 @@ def run(
     # 桁が違うため、この読み取りを毎回行うコストは小さい。
     # =========================================================================
     rs_date: datetime.date | None = None
-    rs_paths: dict[str, Path] | None = None
+    rs_paths: dict[str, dict[str, Path]] | None = None  # シートの年度ごと
     rs_snapshot_sha256s: list[str] = []
     # scope=="payees"のときだけ埋める。build_projects呼び出し側(後段)が
     # 存在すれば再利用し、二重にRSファイルを読まない
@@ -1617,14 +1654,15 @@ def run(
 
     if "rs-system" in fetched_on:
         rs_date = _source_date("rs-system", fetched_on)
-        rs_paths = _rs_group_paths(rs_date)
+        rs_paths = _rs_paths_by_year(rs_date)
+        rs_read = {path for paths in rs_paths.values() for path in paths.values()}
         rs_snapshot_sha256s = [
             s.sha256
             for s in lake.list_snapshots("rs-system")
-            if s.fetched_on == rs_date and s.path in rs_paths.values()
+            if s.fetched_on == rs_date and s.path in rs_read
         ]
         if corporations_scope == "payees":
-            rs_rows_prefetched = list(rs_mod.parse_rs(rs_paths, stats=rs_parse_stats))
+            rs_rows_prefetched = _parse_rs_all_years(rs_paths, rs_parse_stats)
             payee_houjin_bangou = {
                 int(v)
                 for row in rs_rows_prefetched
@@ -1795,7 +1833,7 @@ def run(
             rs_rows = (
                 rs_rows_prefetched
                 if rs_rows_prefetched is not None
-                else list(rs_mod.parse_rs(rs_paths, stats=rs_parse_stats))
+                else _parse_rs_all_years(rs_paths, rs_parse_stats)
             )
             budget_result = rs_mod.build_projects(
                 rs_rows, ministry_reference_by_name, laws_by_id, laws_by_title,
@@ -2180,6 +2218,19 @@ def run(
             law_jurisdiction_extraction_failed if egov_law_ran else None
         ),
         budget_projects=len(budget_projects_all) if rs_resolution_ran else None,
+        budget_projects_by_sheet_year=(
+            dict(sorted(Counter(p.fiscal_year for p in budget_projects_all).items()))
+            if rs_resolution_ran
+            else None
+        ),
+        budget_layout_adjustments=(
+            dataclasses.asdict(rs_parse_stats.layout) if rs_resolution_ran else None
+        ),
+        budget_indirect_costs_merged=(
+            rs_parse_stats.block_connection_indirect_cost_duplicate_item
+            if rs_resolution_ran
+            else None
+        ),
         budget_expenditures=len(budget_expenditures_all) if rs_resolution_ran else None,
         budget_expenditures_bundled=(
             budget_stats.expenditures_bundled if rs_resolution_ran else None

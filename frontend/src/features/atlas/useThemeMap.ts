@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { neighborhood, search, type NeighborhoodResponse, type SearchHit, type SearchResponse } from "../../api/client";
 import { SEARCH_LIMIT } from "../../api/limits";
 import { useApiQuery, type QueryState } from "../../api/useApiQuery";
+import { newestSheetOnly } from "../../lib/display-name";
 
 /** 編集上の入口。テーマの意味や関与をKGの事実として追加しない(裁定B116)。 */
 export const THEMES = ["防災", "教育", "医療", "環境", "科学", "デジタル"] as const;
@@ -59,7 +60,7 @@ export function useThemeMap(theme: string, retry: number, enabled: boolean): The
       return;
     }
     let cancelled = false;
-    const hits = data.results.filter(isMapped);
+    const hits = newestSheetOnly(data.results).filter(isMapped);
     const got: (NeighborhoodResponse | null | undefined)[] = hits.map((h) => cache.get(h.id_path));
     const publish = () => {
       if (!cancelled) setState({ hits, neighborhoods: [...got] });

@@ -12,7 +12,7 @@ import type { AttributeValue, EntityDetailResponse, EntityRef, Relationship } fr
 import { sourceLines, type SourceLine } from "../../components/provenance";
 import {
   NO_LABEL as SHARED_NO_LABEL,
-  displayName,
+  displayNameWithYear,
   type Nameable,
 } from "../../lib/display-name";
 
@@ -274,8 +274,8 @@ export function markerGlyph(n: number): string {
  */
 export const NO_LABEL = SHARED_NO_LABEL;
 
-export function displayLabel(ref: Nameable): string {
-  return displayName(ref);
+export function displayLabel(ref: Nameable & { readonly id_path: string }): string {
+  return displayNameWithYear(ref);
 }
 
 /** 関係の向きを表す矢印(旧実装と同じ規則。incoming = 相手からこちらへ)。 */

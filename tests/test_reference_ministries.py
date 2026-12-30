@@ -40,6 +40,12 @@ JINJIIN_BANGOU = "2000012010002"
 KAIKEI_KENSAIN_BANGOU = "6000012150001"
 KOKKA_KOUAN_IINKAI_BANGOU = "7000012010022"
 
+# 行政機構図(2026.11現在)にあり、RSにも法令経路にも無かった機関(裁定B137)
+ORGAN_CHART_ONLY = {
+    "内閣法制局", "宮内庁", "防災庁", "サイバー通信情報監理委員会", "出入国在留管理庁",
+    "公安審査委員会", "資源エネルギー庁", "中小企業庁", "防衛装備庁",
+}
+
 
 def test_reference_covers_current_ministries():
     """参照表が最低限の現行府省を含むこと(何があれば落ちるか: 行の欠落)。
@@ -68,9 +74,10 @@ def test_reference_has_no_verified_current_code():
 
     裁定B15でRSの[5][6]両列の和集合(37行)+法令経路3行=40行に拡張された
     後も、この判断(ministry_code は全行None)自体は変わらない。
+    裁定B137で行政機構図の9機関を足して49行になった。
     """
     reference = load_reference(REFERENCE_PATH)
-    assert len(reference) == 40
+    assert len(reference) == 49
     assert all(row.ministry_code is None for row in reference), (
         "現行コードの一次資料が無いのに ministry_code を持つ行がある"
     )
@@ -95,14 +102,16 @@ def test_reference_kensei_jun_column_is_loaded_and_does_not_leak_into_ministry_c
     """
     reference = load_reference(REFERENCE_PATH)
 
-    rs_derived = [r for r in reference if r.name not in {"人事院", "会計検査院", "国家公安委員会"}]
-    law_path = [r for r in reference if r.name in {"人事院", "会計検査院", "国家公安委員会"}]
+    # 裁定B137: RSにまだ所管として現れない9機関も、建制順が分からないので空欄
+    not_in_rs = {"人事院", "会計検査院", "国家公安委員会"} | ORGAN_CHART_ONLY
+    rs_derived = [r for r in reference if r.name not in not_in_rs]
+    law_path = [r for r in reference if r.name in not_in_rs]
     assert len(rs_derived) == 37
     assert all((r.kensei_jun or "").isdigit() for r in rs_derived), (
         "RS由来の行はkensei_junが数値であるべき"
     )
     assert all(r.kensei_jun is None for r in law_path), (
-        "法令経路3行はRSのdistinctに現れないのでkensei_junはNoneであるべき"
+        "RSのdistinctに現れない機関のkensei_junはNoneであるべき"
     )
     # 建制順は多対一(値→名称は単射でない)。名称→値が関数的であることだけを
     # 主張する(単射性まで主張すると裁定B15が禁じた「意味論の取り違え」に

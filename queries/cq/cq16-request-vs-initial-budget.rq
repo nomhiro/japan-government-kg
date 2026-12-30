@@ -15,10 +15,17 @@
 # CQ14自身のテストが警告した壊れ方(`initialBudget`/`nextYearRequest`を
 # 別のクラスの述語に統合すると`SUM`が粒度をまたいで二重に数える。5,794件 対
 # 23,036件)への保険をCQ16にも及ぼす。
+#
+# **いちばん新しいレビューシートの年度だけを数える(裁定B137)。** 同じ事業は、シートの
+# 年度ごとに別の記録になる(`/id/budget/{シート年度}/{予算事業ID}`)。2つの年度のシートが
+# 入っている版で絞らないと、1つの会計年度を2回足す
+# (シートは過去の数年分の予算も持つため)。
 PREFIX budget: <https://jgkg.norr-tech.com/def/budget#>
 SELECT ?y (SUM(?req) AS ?requested) (SUM(?init) AS ?initial) (COUNT(?a) AS ?recordCount)
 WHERE {
+  { SELECT (MAX(?s) AS ?sheet) WHERE { ?q a budget:BudgetProject ; budget:fiscalYear ?s } }
   ?a a budget:AnnualBudget ;
+     budget:project/budget:fiscalYear ?sheet ;
      budget:budgetFiscalYear ?y ;
      budget:nextYearRequest ?req ;
      budget:initialBudget ?init .

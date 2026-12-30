@@ -246,6 +246,17 @@ export function distinctSheetYears(rows: BudgetAndExecution[]): number[] {
 }
 
 /**
+ * いちばん新しいレビューシートの行だけにする(裁定B137)。
+ *
+ * 1枚のシートが過去の数年分の予算も持つので、2枚のシートを並べると同じ会計年度が
+ * 2回出る。新しいシートの値は、古いシートのあとの訂正を含む。
+ */
+export function latestSheetRows(rows: BudgetAndExecution[]): BudgetAndExecution[] {
+  const latest = distinctSheetYears(rows).at(-1);
+  return rows.filter((r) => r.sheet_year === latest);
+}
+
+/**
  * 表の年度ラベル。**シートが2種類以上混在しているときだけ`sheet_year`を
  * 併記する**(1種類だけなら`budget_fiscal_year`だけで区別できるので、
  * 冗長な注記を出さない)。混在しているのに`budget_fiscal_year`だけを
@@ -259,18 +270,18 @@ export function historyRowYearLabel(row: BudgetAndExecution, sheetYears: number[
 }
 
 /**
- * 「この5年分は{年度}年度のレビューシートが記録しているもの」という
+ * 「この{N}年分は{年度}年度のレビューシートが記録しているもの」という
  * 注記。**シートが1種類のときだけこの文言が真になる**——2種類以上
  * 混在しているのに「{先頭行の年度}のシートが記録している」と書くと、
  * 他のシートの行についてはその文が偽になる(修正ラウンド1・レビューS5)。
  * 混在時は、正直に「複数のシートが混在している」と書く(数値は
  * `distinctSheetYears`からそのまま列挙するので手書きしない)。
  */
-export function historySheetYearNote(sheetYears: number[]): string {
+export function historySheetYearNote(sheetYears: number[], yearCount: number): string {
   const year = sheetYears[0];
   if (sheetYears.length <= 1) {
     return year !== undefined
-      ? `この5年分は${year}年度のレビューシートが記録しているものです。年度ごとに別のシートを取ってきて並べたのではありません。`
+      ? `この${yearCount}年分は${year}年度のレビューシートが記録しているものです。年度ごとに別のシートを取ってきて並べたのではありません。`
       : "";
   }
   return (

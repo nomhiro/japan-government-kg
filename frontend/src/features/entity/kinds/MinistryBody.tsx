@@ -62,7 +62,11 @@ export function MinistryBody({ entity }: { entity: EntityDetailResponse }): JSX.
         </Section>
       ) : null}
 
-      <Section title="所管する予算事業" count={countLabel(budgetProjects.length, budgetProjectTotal)}>
+      <Section
+        title="所管する予算事業"
+        count={countLabel(budgetProjects.length, budgetProjectTotal)}
+        note="同じ事業も、レビューシートの年度ごとに1件と数えています。"
+      >
         <Relationships
           relationships={{ BudgetProject: budgetProjects }}
           emptyLabel={emptyLabelFor(budgetProjectTotal, "所管する予算事業は記録されていません。")}

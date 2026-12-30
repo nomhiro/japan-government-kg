@@ -46,7 +46,7 @@ export function ProjectBody({ entity }: { entity: EntityDetailResponse }): JSX.E
     <div className="jg-stack jg-stack--7">
       <div className="jg-grid jg-grid--3">
         <Stat label="予算額" value={<Amount yen={budgetAmount ? Number(budgetAmount.value) : undefined} />} />
-        <Stat label="予算年度" value={fiscalYear?.value ?? "—"} unit="年度" />
+        <Stat label="レビューシート年度" value={fiscalYear?.value ?? "—"} unit="年度" />
         <Stat
           label="所管府省庁"
           value={

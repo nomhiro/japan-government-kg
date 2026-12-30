@@ -8,7 +8,7 @@ import { apiUnavailableReason, fetchOverview, type NeighborhoodResponse, type Se
 import { useApiQuery } from "../../api/useApiQuery";
 import { useRoute } from "../../app/useRoute";
 import { ErrorBox, Loading, SourceNote, TypeBadge } from "../../components/ui";
-import { displayName } from "../../lib/display-name";
+import { displayName, newestSheetOnly } from "../../lib/display-name";
 import { latestFiscalYear, ministriesForFiscalYear, ministryDisplayName, OVERVIEW_UNAVAILABLE_TEXT, sourceCitation } from "../../lib/overview-format";
 import { exploreHash, navigate, parseGraphParams, parseTopParams, replaceTopParams, routeToHash, EXPLORE_DEFAULT_LAYOUT } from "../../router";
 import { AtlasMap, linksOf } from "../atlas/AtlasMap";
@@ -154,7 +154,7 @@ function ThemeCard({ theme, themeMap, layout, lands, onSelect, onRetry, problem,
         <p className="jg-panel__count">つながりを確かめて地図に置いています（{themeMap.doneCount} / {themeMap.hits.length}件）</p>
       ) : null}
       {data ? GROUPS.map((group) => {
-        const hits = data.results.filter((h) => (group.types as readonly string[]).includes(h.type));
+        const hits = newestSheetOnly(data.results).filter((h) => (group.types as readonly string[]).includes(h.type));
         const open = opened.has(group.title);
         const shown = open ? hits : hits.slice(0, FIRST_SHOWN);
         return (
@@ -201,6 +201,7 @@ function MapNotes({ themeMap, layout, landsKnown, landsFailed, onRetry }: {
   return (
     <div className="jg-panel__fine jg-panel__notes">
       <p>名前の部分一致で選んでいます。テーマとの関与を示すものではありません。</p>
+      <p>同じ予算事業が複数の年度にあるときは、新しい年度だけを出しています。</p>
       {data?.truncated ? <p>名前に一致する先頭{data.limit}件だけです。収録された全件・全活動ではありません。</p> : null}
       {landsFailed && themeMap.hits.length > 0 ? <p>府省の一覧を取得できないため、記録を地図に置いていません。</p> : null}
       {landsKnown && !themeMap.loading && layout.unplaced.length > 0 ? (

@@ -1684,16 +1684,16 @@ def test_indirect_costs_are_read_from_the_block_connection_file_for_project_1():
     )
 
 
-def test_indirect_costs_keep_the_first_row_when_an_item_name_repeats(tmp_path: Path):
-    """同じ事業に同じ項目名が2回現れたら先頭を採り、件数を統計に残すこと。
+def test_indirect_costs_are_summed_when_an_item_name_repeats(tmp_path: Path):
+    """同じ事業に同じ項目名が2回現れたら金額を足し、件数を統計に残すこと(裁定B137)。
 
     項目名がURIの鍵(`uris.indirect_cost_uri`)なので、両方emitすると1ノードが
     `core:amount_jpy`を2つ持ち、閉じたシェイプの`sh:maxCount 1`違反で
-    rs-systemグラフ全体が隔離される。実測(2026-09-11)は0件だが、黙って
-    落とすと将来の金額消失が見えなくなる。
+    rs-systemグラフ全体が隔離される。2025年度は0件、2026年度は5件ある。
+    先頭だけを採ると、国が支払った額が足りなくなる。
 
     何があれば落ちるか: 重複除去を入れずに両方返す実装(件数3になる)、
-    あるいは黙って捨てて数えない実装(統計が0のまま)。
+    先頭だけを採る実装(1000になる)、数えない実装(統計が0のまま)。
     """
     paths = _write_five_files(
         tmp_path,
@@ -1713,7 +1713,7 @@ def test_indirect_costs_keep_the_first_row_when_an_item_name_repeats(tmp_path: P
     stats = rs.RsParseStats()
     rows = list(rs.parse_rs(paths, stats=stats))
     assert rows[0].indirect_costs == (
-        rs.IndirectCostLine(item="講師謝金", amount=1000),
+        rs.IndirectCostLine(item="講師謝金", amount=3000),
         rs.IndirectCostLine(item="旅費", amount=3000),
     )
     assert stats.block_connection_indirect_cost_duplicate_item == 1

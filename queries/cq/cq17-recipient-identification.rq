@@ -27,11 +27,17 @@
 # `enumValues.recipientMatchCategory["resolved"]`を`frontend/src/labels.ts`の
 # `enumValueLabel()`で引く——クエリではない。呼び出し側はこの値(裸の
 # 区分名)をキーにして、その経路で表示名を引く。
+#
+# **いちばん新しいレビューシートの年度だけを数える(裁定B137)。** 同じ事業は、シートの
+# 年度ごとに別の記録になる(`/id/budget/{シート年度}/{予算事業ID}`)。2つの年度のシートが
+# 入っている版で絞らないと、2年分の支出を足した額になる。
 PREFIX budget: <https://jgkg.norr-tech.com/def/budget#>
 PREFIX core: <https://jgkg.norr-tech.com/def/core#>
 SELECT ?category (SUM(?amount) AS ?totalAmount) (COUNT(?e) AS ?expenditureCount)
 WHERE {
+  { SELECT (MAX(?s) AS ?sheet) WHERE { ?q a budget:BudgetProject ; budget:fiscalYear ?s } }
   ?e budget:recipientMatchCategory ?category ;
+     budget:project/budget:fiscalYear ?sheet ;
      core:amount_jpy ?amount .
 }
 GROUP BY ?category

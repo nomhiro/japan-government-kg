@@ -36,8 +36,8 @@ def test_run_produces_nquads_and_report(seeded_lake, tmp_path):
     out = tmp_path / "out"
     report = pipeline.run(FETCHED, out)
 
-    assert report.organizations == 41       # 入力の全件数(現行40機関+株式会社1件)
-    assert report.government_organs == 40   # KGに入れた件数(株式会社1件を除外)
+    assert report.organizations == 50       # 入力の全件数(現行49機関+株式会社1件)
+    assert report.government_organs == 49   # KGに入れた件数(株式会社1件を除外)
     assert report.ministries >= 1
     assert (out / "kg.nq").exists()
 
@@ -54,14 +54,14 @@ def test_run_produces_nquads_and_report(seeded_lake, tmp_path):
 def test_run_reports_unmatched_ministries(seeded_lake, tmp_path):
     """参照表にあってデータに無い府省を件数として報告する(設計書§8.2)。
 
-    裁定B15で参照表は40行(RS実データの[5]所管府省庁/政策所管府省庁列と
+    裁定B137で49行(行政機構図の9機関を追加)。裁定B15で参照表は40行(RS実データの[5]所管府省庁/政策所管府省庁列と
     [6]府省庁列のdistinctの和集合37件 + 法令経路3機関)に拡張された。
-    `houjin_bangou_sample.csv` もこの40機関すべてを実在の法人番号で
+    `houjin_bangou_sample.csv` もこの49機関すべてを実在の法人番号で
     含む(R45)ので、正常系では突合率100%になる。ここを厳密に固定することで、
     突合が壊れたときに検出できる。
     """
     report = pipeline.run(FETCHED, tmp_path / "out")
-    assert report.ministries == 40, "参照表の40機関すべてが突合されるべき"
+    assert report.ministries == 49, "参照表の49機関すべてが突合されるべき"
     assert report.unmatched_ministries == 0, "正常系で未突合が出てはならない"
 
 
@@ -460,7 +460,7 @@ def test_run_with_the_flag_streams_all_corporations_into_a_separate_graph_append
     assert all_graph_uri in report.graphs
     assert gov_graph_uri in report.graphs, "国の機関の既存グラフが変わってしまっている"
     # fixtureの全件数(現行40機関+株式会社1件。test_run_produces_nquads_and_reportと同じ数)
-    assert report.corporations_all == 41
+    assert report.corporations_all == 50
     assert report.corporations_all_dedup_removed == 0
     assert report.corporations_all_quarantined == 0
 

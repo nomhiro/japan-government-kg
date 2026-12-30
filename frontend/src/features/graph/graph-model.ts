@@ -9,7 +9,7 @@
 // 「無いときにどう見せるか」という表示判断を分けておく。
 import type { DescribingValue, EntityRef, GraphEdge, Relationship } from "../../api/client";
 import { axisForType } from "../../labels";
-import { NO_LABEL, displayName } from "../../lib/display-name";
+import { NO_LABEL, displayName, displayNameWithYear } from "../../lib/display-name";
 import { ASIDE_LANE, laneKeyForType } from "../../lib/ontology-view";
 
 // ---------------------------------------------------------------------------
@@ -276,12 +276,15 @@ export const NO_LABEL_TEXT = NO_LABEL;
  * 持っていない箇所が残っている)。
  */
 export function displayLabel(
-  node: string | null | { readonly label: string | null; readonly describedBy: DescribingValue | null },
+  node:
+    | string
+    | null
+    | { readonly label: string | null; readonly describedBy: DescribingValue | null; readonly idPath: string },
 ): string {
   if (node === null || typeof node === "string") return displayName({ label: node });
   // グラフのモデルはcamelCase、APIはsnake_case。**境界でだけ変換する**
   // (どちらかに寄せて全部書き換えるより、対応表が1行で済む)。
-  return displayName({ label: node.label, described_by: node.describedBy });
+  return displayNameWithYear({ label: node.label, described_by: node.describedBy, id_path: node.idPath });
 }
 
 export interface TruncatedText {
