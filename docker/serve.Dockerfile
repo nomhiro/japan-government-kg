@@ -78,26 +78,28 @@ FROM fetch-${INDEX_SOURCE} AS fetch
 FROM python:3.12-slim AS index-builder
 ARG JENA_VERSION
 WORKDIR /build
-# pyproject.toml・uv.lock・src だけで足りる(jgkg.build/jgkg.serveの依存は
-# pydanticのみ。他プロジェクト依存〔linkml等〕も込みでpipに解かせて、
-# .github/workflows/cold-read-measurement.ymlの `uv sync` と同じ「フル依存で
-# jgkg.serveを動かす」構成に揃える——最小依存だけ抜き出す特別扱いを作らない)
+# 展開した索引をそのまま提供するので、部品は `uv.lock` の版で入れる。jgkg.serve に要るのは
+# pydantic だけで、取得のイメージ(docker/collector.Dockerfile)と同じグループに入っている
+ENV PYTHONPATH=/build/src
 COPY pyproject.toml uv.lock ./
+RUN pip install --no-cache-dir --disable-pip-version-check uv==0.7.20 \
+    && uv sync --frozen --only-group collector --no-install-project --no-cache
 COPY src ./src
-RUN pip install --no-cache-dir --disable-pip-version-check .
 COPY --from=fetch /assets /build/incoming
 RUN set -eux; \
     test -n "${JENA_VERSION}" || { \
       echo "JENA_VERSION が未指定。--build-arg JENA_VERSION=<Fusekiと同じ版>" >&2; \
       exit 1; \
     }; \
-    python -m jgkg.serve /build/incoming \
+    .venv/bin/python -m jgkg.serve /build/incoming \
       --target /build/data/artifact/current/tdb2 \
       --jena-version "${JENA_VERSION}"
 
 # ---- 提供本体: Fusekiを公式アーカイブから自前ビルドする(docker/fuseki.Dockerfileと同じ理由) ----
 FROM eclipse-temurin:21-jre AS runtime
 ARG JENA_VERSION
+# Apacheの公式の .sha512 の値(6.2.0)。JENA_VERSION を変えるときは、これも替える
+ARG FUSEKI_SHA512=ba65f5867d2d4741b2ed9e2af5a0d4fbb447909894ab2a0c6bc4dac8997f4fe339c87b13c48d45d054977769f0f8bf763ea346b1f7792d5cdc458041bd43a132
 ARG INDEX_SOURCE
 ARG RELEASE_TAG=""
 ARG GIT_COMMIT=""
@@ -111,6 +113,7 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     curl -fsSL -o /tmp/fuseki.tar.gz \
       "https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-${JENA_VERSION}.tar.gz"; \
+    echo "${FUSEKI_SHA512}  /tmp/fuseki.tar.gz" | sha512sum -c -; \
     tar -xzf /tmp/fuseki.tar.gz -C /opt; \
     rm /tmp/fuseki.tar.gz; \
     ln -s "/opt/apache-jena-fuseki-${JENA_VERSION}" "${FUSEKI_HOME}"; \

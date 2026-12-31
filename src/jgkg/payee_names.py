@@ -614,6 +614,12 @@ class _Plan:
     names_by_project: dict[str, list[str]] = field(default_factory=dict)
     project_of: dict[str, str] = field(default_factory=dict)
     report: WithholdReport = field(default_factory=WithholdReport)
+    withheld: set[str] = field(default_factory=set)
+
+
+def parse_requested(text: str) -> frozenset[str]:
+    """求めで外す名前の一覧(1行に1つ)を、照合に使う形にする。"""
+    return frozenset(core for core in map(_core, text.splitlines()) if len(core) >= 2)
 
 
 def requested_names() -> frozenset[str]:
@@ -623,8 +629,7 @@ def requested_names() -> frozenset[str]:
     次の版で名前が戻る。指しているファイルが無ければ例外で止まる。
     """
     path = os.environ.get("JGKG_WITHHELD_NAMES_FILE")
-    lines = Path(path).read_text(encoding="utf-8-sig").splitlines() if path else []
-    return frozenset(core for core in map(_core, lines) if len(core) >= 2)
+    return parse_requested(Path(path).read_text(encoding="utf-8-sig") if path else "")
 
 
 def _plan(path: Path) -> _Plan:
@@ -775,6 +780,7 @@ def _rewrite(path: Path, plan: _Plan) -> Iterator[tuple[str, bool]]:
                     replaced = WITHHELD.join(kept)
                 plan.report.texts += replaced != text
             if replaced != text:
+                plan.withheld.add(text)
                 new_o = f'"{_escape(replaced)}"{m.group(2)}'
         new_s = plan.renamed.get(s, s)
         if new_s == s and new_o == o:
@@ -787,8 +793,14 @@ def _rewrite(path: Path, plan: _Plan) -> Iterator[tuple[str, bool]]:
                 yield new_line, True
 
 
-def withhold(path: Path, out: Path | None = None) -> WithholdReport:
-    """`path`のN-Quadsから名前を外す。`out`を省くと、同じファイルを置き換える。"""
+def withhold(
+    path: Path, out: Path | None = None, *, withheld: set[str] | None = None
+) -> WithholdReport:
+    """`path`のN-Quadsから名前を外す。`out`を省くと、同じファイルを置き換える。
+
+    `withheld` に集合を渡すと、置き換える前の元の文字列をそこへ足す。氏名を含みうるので、
+    所有者だけが読む場所の外に出さない。
+    """
     plan = _plan(path)
     target = out or path
     tmp = target.with_name(f".{target.name}.tmp")
@@ -800,6 +812,8 @@ def withhold(path: Path, out: Path | None = None) -> WithholdReport:
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
+    if withheld is not None:
+        withheld |= plan.withheld
     return plan.report
 
 

@@ -1,0 +1,225 @@
+name: Release KG
+
+# 検査に合格した版を、所有者の承認の後に、配備してから公開する。
+#
+#   look     合格した版があれば、Issueで知らせる(版ごとに1回だけ)
+#   deploy   承認の後。イメージを作って確かめ、本番を差し替える。だめなら元へ戻す
+#   publish  本番で確かめた版を、GitHub Release にする
+#
+# Releaseは最後に作る。Releaseがあることが、配備まで済んだ印になる。
+# 公開リポジトリなので、artifact と cache は使わない。ログに置き場の名前と応答を出さない。
+#
+# 動かす順番: environment を2つ、使える枝を main だけにして作る(作らずに動かすと、制限の
+# 無い environment が自動で作られる)。`kg-release` には所有者を承認者として入れ、管理者の
+# 素通りを切る。承認者・枝の制限・素通りの禁止のどれかが欠けていれば、look と deploy が
+# 止まる。承認者が1人なので、自分の起動を承認できない設定は入れない。secrets は
+# environment に入れる。最後に変数 `KG_RELEASE` を true にする。
+#   kg-builds   AZURE_BUILDS_CLIENT_ID
+#   kg-release  AZURE_RELEASE_CLIENT_ID、AZURE_REGISTRY(レジストリの名前)、AZURE_APP_ID(アプリのリソースID)
+#   両方        AZURE_TENANT_ID、AZURE_SUBSCRIPTION_ID、AZURE_BUILDS_ACCOUNT(置き場の名前)
+
+on:
+  schedule:
+    # 23:17 UTC = 08:17 JST。毎時0分は混むので避ける。
+    - cron: "17 23 * * *"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 版の名前(空なら、一番新しい合格した版)
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: release-kg
+  cancel-in-progress: false
+
+env:
+  REQUESTED: ${{ inputs.release }}
+
+jobs:
+  look:
+    if: vars.KG_RELEASE == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: kg-builds
+    permissions:
+      actions: read # 承認の設定を読む
+      contents: read
+      id-token: write
+      issues: write
+    outputs:
+      release: ${{ steps.look.outputs.release }}
+      passed_sha256: ${{ steps.look.outputs.passed_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sign in to Azure
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_BUILDS_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Look for a release that passed
+        id: look
+        env:
+          BUILDS_ACCOUNT: ${{ secrets.AZURE_BUILDS_ACCOUNT }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-kg.py look
+
+  deploy:
+    needs: look
+    if: needs.look.outputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: kg-release
+    permissions:
+      actions: read # 承認の設定を読む
+      contents: read
+      id-token: write
+    env:
+      RELEASE: ${{ needs.look.outputs.release }}
+      PASSED_SHA256: ${{ needs.look.outputs.passed_sha256 }}
+      BUILDS_ACCOUNT: ${{ secrets.AZURE_BUILDS_ACCOUNT }}
+      REGISTRY: ${{ secrets.AZURE_REGISTRY }}
+      APP_ID: ${{ secrets.AZURE_APP_ID }}
+      API_BASE: ${{ vars.VITE_API_BASE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.7.20"
+          enable-cache: false
+
+      - name: Install dependencies
+        run: uv sync --frozen --only-group collector --no-install-project
+
+      - name: Sign in to Azure
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Make sure the approved release is still the one to publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release-kg.py check
+
+      - name: Download the assets
+        id: fetch
+        run: python3 scripts/release-kg.py fetch "$RUNNER_TEMP/assets"
+
+      - name: Build the image unless the registry already has it
+        env:
+          GIT_COMMIT: ${{ steps.fetch.outputs.git_commit }}
+        run: |
+          az acr login --name "$REGISTRY" > /dev/null 2>&1 || { echo "::error::レジストリに入れない"; exit 1; }
+          image="$REGISTRY.azurecr.io/jgkg-serve-fuseki:$RELEASE"
+          if docker manifest inspect "$image" > /dev/null 2> "$RUNNER_TEMP/inspect"; then
+            # 配備に失敗した版のやり直し。押し済みのタグは上書きせず、ある物を使う(裁定B102)
+            echo "同じ版のイメージがある。それを使う"
+            docker pull --quiet "$image" > /dev/null 2>&1
+          elif grep -qiE 'no such manifest|manifest unknown|not found' "$RUNNER_TEMP/inspect"; then
+            # 版を作ったコミットで作る。このジョブの道具は、今のチェックアウトの物を使い続ける
+            git worktree add --quiet --detach "$RUNNER_TEMP/source" "$GIT_COMMIT"
+            cd "$RUNNER_TEMP/source"
+            mkdir -p docker/local-release
+            cp "$RUNNER_TEMP/assets/manifest.json" "$RUNNER_TEMP/assets/tdb2.tar.gz" docker/local-release/
+            docker build -f docker/serve.Dockerfile \
+              --build-arg JENA_VERSION="$(sed -n 's/^JENA_VERSION=//p' .env.example)" \
+              --build-arg INDEX_SOURCE=local \
+              --build-arg RELEASE_TAG="$RELEASE" \
+              --build-arg GIT_COMMIT="$GIT_COMMIT" \
+              --build-arg GIT_DIRTY=false \
+              --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              -t "$image" .
+          else
+            echo "::error::レジストリに同じ版があるかを確かめられない"
+            exit 1
+          fi
+          docker run --rm --entrypoint cat "$image" /fuseki/kg-manifest.json | cmp - "$RUNNER_TEMP/assets/manifest.json"
+
+      - name: Try the image together with the API that runs in production
+        run: |
+          image="$REGISTRY.azurecr.io/jgkg-serve-fuseki:$RELEASE"
+          api="$(python3 scripts/set-fuseki-image.py show api)"
+          jvm_args="$(jq -r '.resources[].properties.template.containers[] | select(.name == "fuseki") | .env[] | select(.name == "JVM_ARGS") | .value' deploy/aca.json)"
+          # 本番と同じく、2つのコンテナが localhost で話す。メモリも本番の割り当てにそろえる
+          docker run -d --name fuseki --memory 1536m -e JVM_ARGS="$jvm_args" -p 8055:8000 "$image" > /dev/null
+          docker run -d --name api --memory 1g --network container:fuseki "$api" > /dev/null 2>&1
+          curl --retry 40 --retry-delay 15 --retry-all-errors --max-time 90 -fsS -o /dev/null http://localhost:8055/overview
+          uv run --no-sync python scripts/smoke-test-api.py --base-url http://localhost:8055
+          python3 scripts/release-kg.py load http://localhost:8055
+
+      - name: Push the image
+        run: |
+          image="$REGISTRY.azurecr.io/jgkg-serve-fuseki:$RELEASE"
+          docker push "$image" > /dev/null 2>&1 || { echo "::error::イメージを送れない"; exit 1; }
+
+      - name: Remember the image that runs now
+        run: python3 scripts/set-fuseki-image.py show fuseki > "$RUNNER_TEMP/previous-image"
+
+      - name: Switch production to the new image
+        id: switch
+        run: python3 scripts/set-fuseki-image.py set "$REGISTRY.azurecr.io/jgkg-serve-fuseki:$RELEASE"
+
+      - name: Check production
+        id: production
+        run: |
+          : "${API_BASE:?リポジトリ変数 VITE_API_BASE が無い}"
+          curl --retry 20 --retry-delay 15 --retry-all-errors --max-time 90 -fsS -o /dev/null "$API_BASE/overview"
+          uv run --no-sync python scripts/smoke-test-api.py --base-url "$API_BASE"
+          python3 scripts/release-kg.py load "$API_BASE"
+
+      - name: Go back to the previous image
+        # 差し替えを始めた後に、失敗・時間切れ・取り消しのどれかで終わったとき
+        if: ${{ !success() && steps.switch.outcome != 'skipped' && steps.switch.outcome != '' }}
+        run: |
+          python3 scripts/set-fuseki-image.py set "$(cat "$RUNNER_TEMP/previous-image")"
+          echo "::error::新しい版は本番で通らなかった。元のイメージに戻した"
+
+  publish:
+    needs: [look, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: kg-builds
+    # contents: write を持つので、外の部品を入れず、イメージも作らない
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
+    env:
+      RELEASE: ${{ needs.look.outputs.release }}
+      PASSED_SHA256: ${{ needs.look.outputs.passed_sha256 }}
+      BUILDS_ACCOUNT: ${{ secrets.AZURE_BUILDS_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Azure
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_BUILDS_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Download the assets
+        id: fetch
+        run: python3 scripts/release-kg.py fetch "$RUNNER_TEMP/assets"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_COMMIT: ${{ steps.fetch.outputs.git_commit }}
+        run: python3 scripts/release-kg.py publish "$RUNNER_TEMP/assets"

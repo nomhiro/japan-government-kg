@@ -117,7 +117,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--law-id", default="law/429M60000442003")
     ap.add_argument("--project-id", default="budget/2025/20868")
     ap.add_argument("--project-ministry-id", default="org/5000012080001")
-    ap.add_argument("--sheet-year", type=int, default=2026)
+    ap.add_argument(
+        "--sheet-year", type=int, nargs="+", default=[2026], help="あるはずの年度(いくつでも)"
+    )
     args = ap.parse_args(argv)
 
     with httpx.Client(base_url=args.base_url, timeout=30) as client:
@@ -141,10 +143,11 @@ def main(argv: list[str]) -> int:
         print("\n-- 6. 答えの決まった1件(事業 → 所管府省) --")
         check_known_ministry(client, args.project_id, args.project_ministry_id)
 
-        print("\n-- 7. 新しい年度のレビューシート --")
-        check_latest_sheet(client, args.sheet_year)
+        print("\n-- 7. 年度ごとのレビューシート --")
+        for year in args.sheet_year:
+            check_latest_sheet(client, year)
 
-    print("\n全5経路と答えの決まった1件、新しい年度を、実データで確認できた。")
+    print("\n全5経路と答えの決まった1件、渡した年度を、実データで確認できた。")
     return 0
 
 

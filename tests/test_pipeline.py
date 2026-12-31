@@ -1,4 +1,5 @@
 import datetime
+import json
 from pathlib import Path
 
 import pytest
@@ -1186,9 +1187,14 @@ def test_run_reclassifies_a_nonexistent_recipient_houjin_bangou_and_drops_the_re
 
 
 def test_run_withholds_a_payee_name_that_is_not_known_to_be_an_organization(
-    houjin_with_a_company, tmp_path, capsys,
+    houjin_with_a_company, tmp_path, capsys, monkeypatch,
 ):
-    """裁定B128: 法人番号の無い、人名らしい支払先名(作り物)が、出荷するkg.nqに残らないこと。"""
+    """裁定B128: 法人番号の無い、人名らしい支払先名(作り物)が、出荷するkg.nqに残らないこと。
+
+    伏せた元の名前は、環境変数で指した場所にだけ書く(版づくりが、所有者の見る一覧を作る)。
+    """
+    record = tmp_path / "withheld.json"
+    monkeypatch.setenv("JGKG_WITHHELD_RECORD_FILE", str(record))
     _save_rs_snapshot(DAY, {
         "project_summary": [
             _rs_row_for("project_summary", {
@@ -1215,6 +1221,8 @@ def test_run_withholds_a_payee_name_that_is_not_known_to_be_an_organization(
     assert payee_names.WITHHELD in text
     assert '"300"' in text
     assert "太郎" not in capsys.readouterr().out
+    assert json.loads(record.read_text(encoding="utf-8")) == ["見本　太郎"]
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["kg.nq"]
 
 
 # =============================================================================

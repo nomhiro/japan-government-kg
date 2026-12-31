@@ -44,74 +44,75 @@ class IncompleteSnapshotError(RuntimeError):
     """
 
 
+def read_all(client: httpx.Client) -> bytes:
+    """全件を読み、JSONLのバイト列で返す。レイクには書かない。"""
+    lines: list[bytes] = []
+    total_count: int | None = None
+    offset = 0
+    is_first_page = True
+
+    while True:
+        if not is_first_page:
+            # ページ間の礼儀。1ページ目の前には挟まない
+            time.sleep(PAGE_INTERVAL_SECONDS)
+        is_first_page = False
+
+        resp = client.get(BASE_URL, params={"limit": PAGE_LIMIT, "offset": offset})
+        resp.raise_for_status()
+        page = resp.json()
+
+        if total_count is None:
+            # 最初のページが宣言した総数を正とする(以降のページで
+            # 動いても再宣言は追わない — 取得開始時点の契約として扱う)。
+            #
+            # **これは単なる方針ではなく必須である**(2026-08-24 実測):
+            # 範囲外の offset を渡すと API は `total_count: 0` を返す
+            # (offset=9547 / 9600 のいずれも count=0, total_count=0)。
+            # 各ページの total_count を採り直す実装は、最終ページの次で
+            # 総数が 0 に化けて完全性チェックを無意味にする
+            total_count = page["total_count"]
+
+        # `count` はそのページの件数。API が宣言した件数と実際の配列長が
+        # ずれたら黙って進まない(§11.1 の観測性。取得の欠落を
+        # 「取れた分だけ保存」で通さないための、ページ単位の同じ検査)
+        page_count = page.get("count")
+        if page_count is not None and page_count != len(page["laws"]):
+            raise IncompleteSnapshotError(
+                f"ページの宣言件数と実際の件数が一致しない(offset={offset}): "
+                f"count={page_count} だが laws は {len(page['laws'])} 件"
+            )
+
+        for law in page["laws"]:
+            lines.append(json.dumps(law, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+
+        # **`page["next_offset"]` と書いてはならない。** 最終ページでは
+        # このキー自体が**応答に存在しない**(null が入るのではなく欠落する)。
+        # 2026-08-24、全件実取得(Task 11)で初めて判明した実測:
+        #   offset=9400 → keys=['count','laws','next_offset','total_count']
+        #   offset=9500 → keys=['count','laws','total_count']      ← 欠落
+        # Task 3 のfixtureは最終ページを `next_offset: None` で作っていたため
+        # (JSONのnullとして明示的に存在する形)、この差を検出できなかった。
+        # 実データで初めて出る、Windows固有の罠と同じ類型(設計書§11.1の再現性)
+        next_offset = page.get("next_offset")
+        if next_offset is None:
+            break
+        offset = next_offset
+
+    if len(lines) != total_count:
+        raise IncompleteSnapshotError(
+            f"法令の総数と一致しない: 取得できたのは {len(lines)} 件、"
+            f"total_count は {total_count} 件。"
+            "next_offset の見落としか、ページが途中で打ち切られた"
+        )
+
+    return b"\n".join(lines) + b"\n" if lines else b""
+
+
 def fetch(fetched_on: datetime.date, client: httpx.Client | None = None) -> FetchResult:
     owns_client = client is None
     c = client or httpx.Client(timeout=TIMEOUT)
-
-    def _fetch_all_as_jsonl() -> bytes:
-        lines: list[bytes] = []
-        total_count: int | None = None
-        offset = 0
-        is_first_page = True
-
-        while True:
-            if not is_first_page:
-                # ページ間の礼儀。1ページ目の前には挟まない
-                time.sleep(PAGE_INTERVAL_SECONDS)
-            is_first_page = False
-
-            resp = c.get(BASE_URL, params={"limit": PAGE_LIMIT, "offset": offset})
-            resp.raise_for_status()
-            page = resp.json()
-
-            if total_count is None:
-                # 最初のページが宣言した総数を正とする(以降のページで
-                # 動いても再宣言は追わない — 取得開始時点の契約として扱う)。
-                #
-                # **これは単なる方針ではなく必須である**(2026-08-24 実測):
-                # 範囲外の offset を渡すと API は `total_count: 0` を返す
-                # (offset=9547 / 9600 のいずれも count=0, total_count=0)。
-                # 各ページの total_count を採り直す実装は、最終ページの次で
-                # 総数が 0 に化けて完全性チェックを無意味にする
-                total_count = page["total_count"]
-
-            # `count` はそのページの件数。API が宣言した件数と実際の配列長が
-            # ずれたら黙って進まない(§11.1 の観測性。取得の欠落を
-            # 「取れた分だけ保存」で通さないための、ページ単位の同じ検査)
-            page_count = page.get("count")
-            if page_count is not None and page_count != len(page["laws"]):
-                raise IncompleteSnapshotError(
-                    f"ページの宣言件数と実際の件数が一致しない(offset={offset}): "
-                    f"count={page_count} だが laws は {len(page['laws'])} 件"
-                )
-
-            for law in page["laws"]:
-                lines.append(json.dumps(law, ensure_ascii=False, sort_keys=True).encode("utf-8"))
-
-            # **`page["next_offset"]` と書いてはならない。** 最終ページでは
-            # このキー自体が**応答に存在しない**(null が入るのではなく欠落する)。
-            # 2026-08-24、全件実取得(Task 11)で初めて判明した実測:
-            #   offset=9400 → keys=['count','laws','next_offset','total_count']
-            #   offset=9500 → keys=['count','laws','total_count']      ← 欠落
-            # Task 3 のfixtureは最終ページを `next_offset: None` で作っていたため
-            # (JSONのnullとして明示的に存在する形)、この差を検出できなかった。
-            # 実データで初めて出る、Windows固有の罠と同じ類型(設計書§11.1の再現性)
-            next_offset = page.get("next_offset")
-            if next_offset is None:
-                break
-            offset = next_offset
-
-        if len(lines) != total_count:
-            raise IncompleteSnapshotError(
-                f"法令の総数と一致しない: 取得できたのは {len(lines)} 件、"
-                f"total_count は {total_count} 件。"
-                "next_offset の見落としか、ページが途中で打ち切られた"
-            )
-
-        return b"\n".join(lines) + b"\n" if lines else b""
-
     try:
-        return fetch_to_lake(SOURCE_ID, fetched_on, FILENAME, _fetch_all_as_jsonl)
+        return fetch_to_lake(SOURCE_ID, fetched_on, FILENAME, lambda: read_all(c))
     finally:
         if owns_client:
             c.close()
@@ -159,6 +160,31 @@ def law_data_filename(law_id: str) -> str:
     return f"law_data_{law_id}.json"
 
 
+def read_law_data(law_id: str, client: httpx.Client) -> bytes:
+    """1件の法令本文を読み、形を確かめてそのまま返す。レイクには書かない。"""
+    url = f"{BASE_LAW_DATA_URL}/{law_id}"
+    resp = client.get(url)
+    resp.raise_for_status()
+    content = resp.content
+    try:
+        parsed = json.loads(content)
+    except ValueError as exc:
+        raise UnexpectedLawDataResponseError(
+            f"law_id={law_id!r} の応答がJSONとして読めない: {url} "
+            f"(content-type={resp.headers.get('content-type')!r}, "
+            f"先頭64バイト={content[:64]!r})。"
+            "SPAのフォールバックHTMLを取得した可能性がある"
+        ) from exc
+    if not isinstance(parsed, dict) or "law_full_text" not in parsed:
+        keys = sorted(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__
+        raise UnexpectedLawDataResponseError(
+            f"law_id={law_id!r} の応答に law_full_text が無い: {url} "
+            f"(応答のキー: {keys})。"
+            "存在しない law_id へのエラー応答、またはAPIの仕様変更の可能性がある"
+        )
+    return content
+
+
 def fetch_law_data(
     law_id: str,
     fetched_on: datetime.date,
@@ -173,32 +199,10 @@ def fetch_law_data(
     """
     owns_client = client is None
     c = client or httpx.Client(timeout=TIMEOUT)
-    url = f"{BASE_LAW_DATA_URL}/{law_id}"
-
-    def _get() -> bytes:
-        resp = c.get(url)
-        resp.raise_for_status()
-        content = resp.content
-        try:
-            parsed = json.loads(content)
-        except ValueError as exc:
-            raise UnexpectedLawDataResponseError(
-                f"law_id={law_id!r} の応答がJSONとして読めない: {url} "
-                f"(content-type={resp.headers.get('content-type')!r}, "
-                f"先頭64バイト={content[:64]!r})。"
-                "SPAのフォールバックHTMLを取得した可能性がある"
-            ) from exc
-        if not isinstance(parsed, dict) or "law_full_text" not in parsed:
-            keys = sorted(parsed.keys()) if isinstance(parsed, dict) else type(parsed).__name__
-            raise UnexpectedLawDataResponseError(
-                f"law_id={law_id!r} の応答に law_full_text が無い: {url} "
-                f"(応答のキー: {keys})。"
-                "存在しない law_id へのエラー応答、またはAPIの仕様変更の可能性がある"
-            )
-        return content
-
     try:
-        return fetch_to_lake(LAW_DATA_SOURCE_ID, fetched_on, law_data_filename(law_id), _get)
+        return fetch_to_lake(
+            LAW_DATA_SOURCE_ID, fetched_on, law_data_filename(law_id), lambda: read_law_data(law_id, c)
+        )
     finally:
         if owns_client:
             c.close()

@@ -86,7 +86,7 @@
 
 ## KGをダウンロードして使う
 
-ビルド済みのKGは [GitHub Releases](https://github.com/nomhiro/japan-government-kg/releases) から配布します(公開の仕組みは `scripts/publish-release.sh` / `src/jgkg/publish.py`)。各リリースには3つの資産が付きます: `kg.nq.gz`(N-Quads本体)・`tdb2.tar.gz`(Jena TDB2の索引済みデータ)・`manifest.json`(トリプル数・グラフ一覧・各ソースの取得日・各資産のsha256)。リリースノートに出典表示・ライセンス・sha256を全量載せています。
+ビルド済みのKGは [GitHub Releases](https://github.com/nomhiro/japan-government-kg/releases) から配布します(公開の仕組みは [docs/refresh.md](docs/refresh.md) と `scripts/publish-release.sh`)。各リリースには3つの資産が付きます: `kg.nq.gz`(N-Quads本体)・`tdb2.tar.gz`(Jena TDB2の索引済みデータ)・`manifest.json`(トリプル数・グラフ一覧・各ソースの取得日・各資産のsha256)。リリースノートに出典表示・ライセンス・sha256を全量載せています。
 
 ### N-Quadsから読む(どのRDFストアでも読める。長く使えるのはこちら)
 

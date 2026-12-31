@@ -1,8 +1,7 @@
 """B-1: KGを配布可能にする(公開の仕組み)。
 
 `scripts/publish-release.sh` / `python -m jgkg.publish` の実体をテストする。
-GitHub Actions のワークフローを作らない理由は `scripts/publish-release.sh` の
-コメントに書く(このテストの対象外)。
+承認の後に公開するワークフローの道具は `tests/test_release_kg.py` が見る。
 """
 import gzip
 import hashlib

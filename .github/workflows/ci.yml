@@ -9,10 +9,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
       - name: Set up Python
         run: uv python install 3.12
@@ -23,7 +23,7 @@ jobs:
       # D-5: フロントエンド(Vite+TypeScript+Sigma.js)。build-site.sh の
       # `npm run build` と、下の型/表示名の再生成ステップが必要とする。
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -124,7 +124,7 @@ jobs:
   # `schema/generated/*.ttl` から完全に導出できる。だからCIが手元と同じものを
   # 作れる。**データ成果物(`data/artifact/`)はこれができない** —
   # `.gitignore` 対象で、作り直すにはレイク(政府データそのもの)が必要だから。
-  # 配布は `scripts/publish-release.sh` でローカルから行う(B-1)。
+  # KGはAzureのコンテナが作り、承認の後に release-kg.yml が公開する(裁定B141)。
   #
   # **配信後に本番を検査する**のがこのジョブの要点である。このセッションで
   # 2つの失敗を踏んだ:
@@ -150,10 +150,10 @@ jobs:
       group: azure-site-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
       - name: Set up Python
         run: uv python install 3.12
@@ -162,7 +162,7 @@ jobs:
         run: uv sync --extra dev
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm

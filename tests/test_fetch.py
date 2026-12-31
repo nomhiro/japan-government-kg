@@ -253,33 +253,27 @@ def test_rs_system_without_year_is_rejected(monkeypatch, capsys):
 
 
 # =============================================================================
-# 壊し確認3: JGKG_HOUJIN_BANGOU_URL 未設定(または空)時のエラー
+# JGKG_HOUJIN_BANGOU_URL 未設定(または空)のとき
 # =============================================================================
 
 
-def test_houjin_bangou_url_unset_gives_an_actionable_error(monkeypatch, capsys):
-    """未設定(空文字列)のとき、**何をすればよいか分かる文言**でエラーになること。
+def test_houjin_bangou_url_unset_leaves_the_lookup_to_the_connector(monkeypatch):
+    """未設定なら空のまま渡し、コネクタが公式のページから今月の番号を引く。
 
-    **`monkeypatch.delenv`ではなく`monkeypatch.setenv(..., "")`を使う。**
-    このリポジトリの実際の`.env`(gitignore対象・非コミット)には実在の
-    URLが書かれていることがあり、`delenv`だけでは環境変数を消しても
-    pydantic-settingsが`.env`ファイルを直接読んで値を復元してしまう
-    (このマシンで実際にそうなることを確認した)。`setenv(..., "")`で
-    明示的に空文字列を注入すれば、`.env`の内容に関係なく再現できる。
+    `delenv` ではなく空文字列を入れるのは、手元の `.env` にURLがあると
+    pydantic-settings がそちらを読むためである。
     """
     monkeypatch.setenv("JGKG_HOUJIN_BANGOU_URL", "")
     get_settings.cache_clear()
+    calls = []
 
-    calls: list = []
-    monkeypatch.setattr(fetch_module.houjin_bangou, "fetch", _forbidden(calls))
+    def stub_fetch(url, fetched_on):
+        calls.append((url, fetched_on))
+        return _stub_result("houjin-bangou", fetched_on)
 
-    rc = fetch_module.main(["--source", "houjin-bangou"])
-    assert rc == 1
-    assert calls == []
-    err = capsys.readouterr().err
-    assert "JGKG_HOUJIN_BANGOU_URL" in err
-    assert "houjin-bangou.nta.go.jp/download/zenken" in err
-    assert "selDlFileNo" in err
+    monkeypatch.setattr(fetch_module.houjin_bangou, "fetch", stub_fetch)
+    assert fetch_module.main(["--source", "houjin-bangou", "--fetched-on", "2026-08-20"]) == 0
+    assert calls == [("", DAY)]
 
 
 # =============================================================================

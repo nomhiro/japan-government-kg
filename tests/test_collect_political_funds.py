@@ -2,11 +2,11 @@
 import datetime
 import gzip
 import json
-import types
 
 import httpx
 import pytest
-from azure.core.exceptions import HttpResponseError, ResourceExistsError, ResourceNotFoundError
+from azure.core.exceptions import ResourceNotFoundError
+from fake_box import Blob, Box, http_error
 
 from jgkg import collect_political_funds as mod
 from jgkg import originals
@@ -19,52 +19,6 @@ WATCH = "https://example.test/runs"
 
 def pdf(text: str) -> bytes:
     return b"%PDF-1.4 " + text.encode() + b"\n%%EOF\n"
-
-
-class Box:
-    """足すことと読むことだけができる置き場。既にある名前には、決めた応答を返す。"""
-
-    def __init__(self, status: int = 409):
-        self.data: dict[str, bytes] = {}
-        self.status = status
-        self.lost_reply = False
-
-    def list_blobs(self):
-        return [types.SimpleNamespace(name=n) for n in sorted(self.data)]
-
-    def get_blob_client(self, name):
-        return _Blob(self, name)
-
-    def rows(self) -> list[dict]:
-        return [json.loads(line) for n in sorted(self.data) for line in self.data[n].decode().splitlines()]
-
-
-class _Blob:
-    def __init__(self, box, name):
-        self.box, self.name = box, name
-
-    def upload_blob(self, data, overwrite, metadata=None):
-        assert overwrite is False
-        if self.name in self.box.data:
-            if self.box.status == 409:
-                raise ResourceExistsError("exists")
-            raise _error(self.box.status)
-        self.box.data[self.name] = bytes(data)
-        if self.box.lost_reply:
-            self.box.lost_reply = False
-            raise ResourceExistsError("exists")
-
-    def download_blob(self):
-        if self.name not in self.box.data:
-            raise ResourceNotFoundError("none")
-        body = self.box.data[self.name]
-        return types.SimpleNamespace(chunks=lambda: iter([body]), readall=lambda: body)
-
-
-def _error(status: int) -> HttpResponseError:
-    exc = HttpResponseError("secret-account-name")
-    exc.status_code = status
-    return exc
 
 
 def shift(day: str, conclusion: str | None = "success", event: str = "schedule") -> dict:
@@ -178,6 +132,29 @@ def test_what_was_imported_by_hand_is_not_fetched_again(boxes):
     run(site, boxes)
     assert f"{SITE}/contents/{NEW}/01.pdf" not in site.seen
     assert f"{SITE}/contents/{NEW}/02.pdf" in site.seen
+
+
+def test_rows_of_the_other_jobs_do_not_change_the_previous_run(boxes):
+    """同じ台帳に、公開の原本のジョブとPCも書く。`kind: run` でも、ほかの収集者の行は読まない。"""
+    site = Site(**{NEW: ["01", "02"]})
+    site.add_regular("SS20261127", {"SF/000010": ["1_1"]})
+    site.pages[f"{SITE}/contents/{NEW}/02.pdf"] = 404
+    run(site, boxes)
+    before = mod.Ledger(boxes[1], "x")
+    later = "2027-03-05T21:00:00+00:00"
+    others = [
+        {"kind": "rs-set", "writer": "rs-pc", "fetched_on": "2027-03-05", "years": [2026], "files": {}},
+        {"kind": "rs-check", "writer": "rs-pc", "checked_at": later, "ok": True, "changed": True, "problems": []},
+        {"kind": "refresh-run", "writer": "public-sources", "started": later, "problems": [], "new": {}, "build": None},
+        {"kind": "build-request", "writer": "owner", "release": "r", "requested_at": later, "inputs": {}},
+        {"source": "egov-law", "item": "laws.jsonl", "sha256": "0" * 64, "runner": "public-sources"},
+        {"kind": "run", "collector": "public-sources", "started": later},
+    ]
+    boxes[1].data["z.jsonl"] = "".join(json.dumps(r) + "\n" for r in others).encode()
+    after = mod.Ledger(boxes[1], "x")
+    assert before.last_run["pending"] == [f"{NEW}_02.pdf"]
+    assert (after.last_run, after.known, after.removed) == (before.last_run, before.known, before.removed)
+    assert run(site, boxes)["finished_reports"] == ["SS20261127"]
 
 
 def test_a_regular_report_is_read_through_its_sub_pages(boxes):
@@ -340,14 +317,14 @@ def test_the_ledger_is_written_along_the_way(boxes, monkeypatch):
 
 
 def test_the_summary_is_kept_when_the_rows_cannot_be_written(boxes, monkeypatch):
-    real = _Blob.upload_blob
+    real = Blob.upload_blob
 
     def broken(self, data, overwrite, metadata=None):
         if self.name.endswith("-000.jsonl"):
-            raise _error(500)
+            raise http_error(500)
         real(self, data, overwrite, metadata)
 
-    monkeypatch.setattr(_Blob, "upload_blob", broken)
+    monkeypatch.setattr(Blob, "upload_blob", broken)
     assert run(Site(**{NEW: ["01"]}), boxes)["problems"] == ["stopped: HttpResponseError"]
     assert [r["kind"] for r in boxes[1].rows()] == ["run"]
 
@@ -516,7 +493,7 @@ def test_different_bytes_under_the_same_name_are_an_error():
 
 def test_no_permission_is_not_mistaken_for_already_there(monkeypatch):
     box = Box()
-    monkeypatch.setattr(_Blob, "upload_blob", lambda *a, **k: (_ for _ in ()).throw(_error(403)))
+    monkeypatch.setattr(Blob, "upload_blob", lambda *a, **k: (_ for _ in ()).throw(http_error(403)))
     with pytest.raises(ResourceNotFoundError):
         originals.put(box, "a", b"mine")
 
@@ -580,7 +557,7 @@ def test_the_output_has_only_counts_and_kinds(boxes, monkeypatch, capsys):
     monkeypatch.setenv("ORIGINALS_ACCOUNT", "secret-account-name")
     monkeypatch.setenv("AZURE_CLIENT_ID", "x")
     monkeypatch.setenv("WATCH_RUNS_URL", WATCH)
-    monkeypatch.setattr(mod, "_boxes", lambda account, client_id: (_ for _ in ()).throw(_error(403)))
+    monkeypatch.setattr(mod, "_boxes", lambda account, client_id: (_ for _ in ()).throw(http_error(403)))
     assert mod.main() == 1
     monkeypatch.setattr(mod, "_boxes", lambda account, client_id: boxes)
     monkeypatch.setattr(mod, "collect", lambda *a, **k: {"new": 3, "problems": ["missing: 架空の会"], "watch": "ok"})

@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import json
 
 import pytest
 
@@ -180,3 +181,17 @@ def test_cadence_tracked_sources_have_the_documented_values():
 def test_ministry_codes_has_no_cadence_expectation():
     """参照表(手動更新のみ)には鮮度の概念を適用しないこと(無期限=None)。"""
     assert sources.get_source("ministry-codes").expected_cadence_days is None
+
+
+def test_snapshot_path_does_not_depend_on_the_os_that_fetched_it():
+    """Windowsで取得した記録のパスは `\\` 区切り。Linuxでも中身を開けること。"""
+    snap = lake.save("houjin-bangou", datetime.date(2026, 1, 5), "a.zip", b"x")
+    meta = snap.path.with_name("a.zip.meta.json")
+    record = json.loads(meta.read_text(encoding="utf-8"))
+    record["path"] = "elsewhere\\houjin-bangou\\2026-01-05\\a.zip"
+    meta.write_text(json.dumps(record), encoding="utf-8")
+
+    (found,) = lake.list_snapshots("houjin-bangou")
+    assert found.path.name == "a.zip"
+    assert found.path.read_bytes() == b"x"
+    assert lake.find("houjin-bangou", datetime.date(2026, 1, 5), "a.zip").path == found.path
