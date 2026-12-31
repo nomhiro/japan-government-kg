@@ -18,6 +18,7 @@ GitHub Actions自体は動かさない)と同じことを、ARMテンプレー�
 気づくこと」であり、それは変わらない。**
 """
 import json
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -220,3 +221,22 @@ def test_max_replicas_defaults_to_one_while_chat_is_unauthenticated() -> None:
     # 理由が書かれていること(値だけ変えて理由を失わせない)
     desc = doc["parameters"]["maxReplicas"]["metadata"]["description"]
     assert "裁定B92" in desc, desc
+
+
+def test_fuseki_heap_fits_in_the_container() -> None:
+    """**Javaのヒープの上限を、コンテナのメモリに収める(裁定B139)。**
+
+    `fuseki-server` は `JVM_ARGS` が無いと `-Xmx4G` で起動する。1.5GBの
+    コンテナでは、並列の問い合わせでヒープが伸び、終了コード137で落ちた。
+    ヒープの外(索引の読み込みやスレッド)に、少なくとも512MBを残す。
+    """
+    fuseki = next(
+        c for c in _container_app()["properties"]["template"]["containers"] if c["name"] == "fuseki"
+    )
+    env = {e["name"]: e["value"] for e in fuseki.get("env", [])}
+    heap = re.search(r"-Xmx(\d+)m\b", env.get("JVM_ARGS", ""))
+    assert heap, "JVM_ARGS に -Xmx<MB>m が無い(既定の4GBで起動する)"
+
+    memory = _load()["parameters"]["fusekiMemory"]["defaultValue"]
+    assert memory.endswith("Gi"), memory
+    assert int(heap.group(1)) + 512 <= float(memory[:-2]) * 1024

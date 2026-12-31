@@ -69,7 +69,7 @@
       "type": "string",
       "defaultValue": "1.5Gi",
       "metadata": {
-        "description": "serve-fusekiコンテナのメモリ。fusekiCpu(0.75)とAzure Container Apps Consumptionの組み合わせ表が要求する対の値(0.75vCPU→1.5Gi)を機械的に選んでいるだけで、実測に基づく値ではない(fusekiCpuの説明参照)。"
+        "description": "serve-fusekiコンテナのメモリ。fusekiCpu(0.75)とAzure Container Apps Consumptionの組み合わせ表が要求する対の値(0.75vCPU→1.5Gi)を機械的に選んでいるだけで、実測に基づく値ではない(fusekiCpuの説明参照)。**この値を下げるときは、fusekiコンテナの環境変数 JVM_ARGS の -Xmx も下げる**(裁定B139。Javaのヒープがコンテナの上限を超えると、終了コード137で落ちる)。"
       }
     },
     "apiCpu": {
@@ -138,6 +138,12 @@
             {
               "name": "fuseki",
               "image": "[variables('fusekiImage')]",
+              "env": [
+                {
+                  "name": "JVM_ARGS",
+                  "value": "-Xmx768m"
+                }
+              ],
               "resources": {
                 "cpu": "[json(parameters('fusekiCpu'))]",
                 "memory": "[parameters('fusekiMemory')]"
