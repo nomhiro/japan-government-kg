@@ -1,13 +1,13 @@
 // 集めている資料と、個人情報の扱い(#/privacy)。
 //
-// **文面は所有者が承認したものである(裁定B130・B134)。** 言い回しの都合で変えない。
+// **文面は所有者が承認したものである(裁定B130・B134・B140)。** 言い回しの都合で変えない。
 // 実際の運用(公開しないもの、保存する場所、期限)が変わったら、先にここを直す。
 import type { JSX } from "react";
 import { Band, Section } from "../../components/ui";
 
 const CONTACT = "info@norr-tech.com";
 const PUBLISHED_ON = "2026年12月27日";
-const UPDATED_ON = "2026年12月28日";
+const UPDATED_ON = "2026年12月31日";
 
 export function PrivacyPage(): JSX.Element {
   return (
@@ -32,7 +32,7 @@ export function PrivacyPage(): JSX.Element {
           <div className="jg-stack jg-stack--3">
             <h3 className="jg-h3">公開しないもの</h3>
             <p>
-              担当者の氏名と、団体と確かめられない支払先の名前は公開しません。支払いの金額と出典は公開します。規則と検査で取り除いていますが、漏れが残ることがあります。見つけた場合はお知らせください。政治資金収支報告書は、今は保存だけをしていて、公開していません。今後、記録を作って公開する場合も、寄附をした個人の情報は公開しません。
+              担当者の氏名と、個人の氏名かもしれない支払先の名前は公開しません。支払いの金額と出典は公開します。規則と検査で取り除いていますが、漏れが残ることがあります。見つけた場合はお知らせください。政治資金収支報告書は、今は保存だけをしていて、公開していません。今後、記録を作って公開する場合も、寄附をした個人の情報は公開しません。
             </p>
           </div>
           <div className="jg-stack jg-stack--3">
