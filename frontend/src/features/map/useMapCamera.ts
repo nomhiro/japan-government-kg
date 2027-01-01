@@ -78,9 +78,14 @@ export function useMapCamera(options: MapCameraOptions) {
   }, [el]);
 
   const frame = useRef<number | null>(null);
+  /** 寄っている途中の行き先。 */
+  const flight = useRef<{ readonly to: Camera | null } | null>(null);
+  /** 押して止めた動き。引かずに離したら、続きを動かす。 */
+  const paused = useRef<{ readonly to: Camera | null } | null>(null);
   const stop = useCallback(() => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
+    flight.current = null;
   }, []);
   useEffect(() => stop, [stop]);
 
@@ -92,12 +97,14 @@ export function useMapCamera(options: MapCameraOptions) {
         setMoved(target);
         return;
       }
+      flight.current = { to: target };
       const from = cameraRef.current;
       const start = performance.now();
       const step = (now: number) => {
         const t = clamp((now - start) / FLY_MS, 0, 1);
         if (t >= 1) {
           frame.current = null;
+          flight.current = null;
           setMoved(target);
           return;
         }
@@ -158,7 +165,10 @@ export function useMapCamera(options: MapCameraOptions) {
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<SVGSVGElement>) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      // 押す間は止める(動いたままだと、離す前に別の点がポインタの下へ来る)。
+      const going = flight.current;
       stop();
+      paused.current = pointers.current.size === 0 ? going : null;
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.current.size === 1) {
         suppressClick.current = false;
@@ -207,6 +217,7 @@ export function useMapCamera(options: MapCameraOptions) {
         // 引き始めてから捕まえる。押した瞬間に捕まえると、点の上の
         // クリックが図そのものへのクリックに化ける。
         suppressClick.current = true;
+        paused.current = null;
         setDragging(true);
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }
@@ -225,6 +236,12 @@ export function useMapCamera(options: MapCameraOptions) {
     setDragging(false);
     const g = gesture.current;
     gesture.current = null;
+    const resume = paused.current;
+    paused.current = null;
+    if (resume) {
+      flyTo(resume.to);
+      return;
+    }
     if (!g || e.type !== "pointerup" || !suppressClick.current || !motionAllowed()) return;
     if (performance.now() - g.t > 60 || Math.hypot(g.vx, g.vy) < 0.15) return;
     // 指を離したあとの滑り。
@@ -241,7 +258,7 @@ export function useMapCamera(options: MapCameraOptions) {
       frame.current = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(glide) : null;
     };
     frame.current = requestAnimationFrame(glide);
-  }, []);
+  }, [flyTo]);
 
   /** 引いたあとに来るクリックは「押した」ではない。1回だけ打ち消す。 */
   const wasDrag = useCallback(() => {
@@ -279,6 +296,7 @@ export function useMapCamera(options: MapCameraOptions) {
 
   const reset = useCallback(() => {
     stop();
+    paused.current = null;
     setMoved(null);
   }, [stop]);
 
@@ -290,6 +308,8 @@ export function useMapCamera(options: MapCameraOptions) {
     camera,
     dragging,
     flyTo,
+    /** 動きを付けずに、その場で視点を置く。 */
+    jumpTo: setNow,
     zoomBy,
     reset,
     wasDrag,

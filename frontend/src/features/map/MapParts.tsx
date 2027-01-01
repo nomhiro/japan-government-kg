@@ -67,8 +67,12 @@ export function MapCard({ detail = null, children }: { readonly detail?: MapCard
 
   // 押した物は、描き直しで消える前に覚えておく。
   const lastFocus = useRef<Element | null>(null);
+  const focusWasInside = useRef(false);
   useEffect(() => {
-    const remember = (e: FocusEvent) => { lastFocus.current = e.target as Element; };
+    const remember = (e: FocusEvent) => {
+      lastFocus.current = e.target as Element;
+      focusWasInside.current = scroller.current?.contains(lastFocus.current) ?? false;
+    };
     document.addEventListener("focusin", remember);
     return () => document.removeEventListener("focusin", remember);
   }, []);
@@ -92,12 +96,16 @@ export function MapCard({ detail = null, children }: { readonly detail?: MapCard
     box.scrollTop = 0;
     // カードの中の行を押したら、その行は隠れる。詳細の見出しへ移す。
     // 図の点を押したときは、図の操作を続けられるように動かさない。
-    if (isFocusLost(box)) {
-      const heading = box.querySelector<HTMLElement>("h2");
-      heading?.setAttribute("tabindex", "-1");
-      heading?.focus({ preventScroll: true });
-    }
+    if (isFocusLost(box)) focusHeading(box);
   }, [key]);
+
+  // 同じ詳細のまま、押したボタンだけが消えることがある(中心に移した点の
+  // 「ここを中心にする」)。行き場を失ったフォーカスを、見出しへ移す。
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box || key === null || !focusWasInside.current || lastFocus.current?.isConnected !== false || !isFocusLost(box)) return;
+    focusHeading(box);
+  });
 
   return (
     <div className={`jg-mapcard${tall ? " jg-mapcard--tall" : ""}`}>
@@ -121,6 +129,12 @@ export function MapCard({ detail = null, children }: { readonly detail?: MapCard
       </div>
     </div>
   );
+}
+
+function focusHeading(box: HTMLElement): void {
+  const heading = box.querySelector<HTMLElement>("h2");
+  heading?.setAttribute("tabindex", "-1");
+  heading?.focus({ preventScroll: true });
 }
 
 function isShown(el: Element): boolean {

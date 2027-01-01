@@ -15,6 +15,18 @@
 .jg-graph-view__top { position: absolute; z-index: 4; top: 80px; left: 424px; right: 16px; }
 .jg-graph-view__message { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 [data-card="true"].jg-graph-view--full > .jg-graph-view__message { left: calc(50% + 200px); }
+/* いまの図を残したまま待つとき。すぐ届けば出さない(点を押すたびに点滅させない)。 */
+.jg-graph-view__message--over {
+  padding: var(--sp-2) var(--sp-4); border-radius: 999px; background: var(--glass-solid); box-shadow: var(--float);
+  pointer-events: none; animation: jg-graph-appear 160ms linear 400ms backwards;
+}
+.jg-graph-view__top { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.jg-graph-view__top > .jg-mapchips { min-width: 0; }
+/* 名前が長くても「に戻る」は切らない。 */
+.jg-graph-back { max-width: min(340px, 62%); gap: 0; padding-left: var(--sp-3); }
+.jg-graph-back > svg { flex: none; margin-right: var(--sp-2); }
+.jg-graph-back__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@keyframes jg-graph-appear { from { opacity: 0; } }
 
 .jg-graph-view--inline > .jg-graph-view__top { top: 16px; left: 16px; }
 .jg-graph-view--inline > .jg-mapcard { top: 16px; width: 360px; max-height: calc(100% - 32px); }
@@ -44,6 +56,10 @@
 .jg-graph-node { cursor: pointer; transition: opacity 180ms linear; }
 .jg-graph-node:focus { outline: none; }
 .jg-graph-node.is-dim { opacity: var(--graph-dim); }
+/* 新しく現れた点と線だけが浮かび上がる。前の図から続く点は動かさない。 */
+@media (prefers-reduced-motion: no-preference) {
+  .jg-graph-node, .jg-graph-edge { animation: jg-graph-appear 320ms linear backwards; }
+}
 .jg-graph-shape { transform: scale(var(--dot, 1)); }
 .jg-graph-node__dot { fill: var(--c); stroke: var(--land); stroke-width: 2.5; vector-effect: non-scaling-stroke; transition: stroke-width 140ms linear; }
 .jg-graph-node.is-context .jg-graph-node__dot { fill: var(--land); stroke: var(--c); }
@@ -59,6 +75,8 @@
   /* 線や海岸の上でも読めるように、地の色で縁取る。 */
   paint-order: stroke; stroke: var(--graph-bg); stroke-width: 3.5px; stroke-linejoin: round;
 }
+/* 点に重ねてでも出す名前が、下の点を押せなくしないように。 */
+.jg-graph-node__dot-label[data-must="true"] { pointer-events: none; }
 .jg-graph-node__dot-label[data-hub="true"], .jg-graph-node.is-selected .jg-graph-node__dot-label { font-weight: 700; }
 .jg-graph-node.is-context .jg-graph-node__dot-label { fill: var(--ink-2); }
 

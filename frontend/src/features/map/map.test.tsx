@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cameraAt, cameraToFit, isInOpenArea, NO_INSETS, viewBoxOf, zoomAround } from "./camera";
 import { MapCard } from "./MapParts";
 import { mapInsets } from "./insets";
@@ -47,6 +47,7 @@ describe("名前の配置", () => {
     const dot = { id: "dot", x: 60, y: 0, r: 6 };
     expect(placeLabels([label("a", 0, 1)], [dot], 1).size).toBe(0);
     expect(placeLabels([label("a", 0, 1, { overDots: true })], [dot], 1).size).toBe(1);
+    expect(placeLabels([label("a", 0, 1, { must: true })], [dot], 1).size).toBe(1);
   });
 
   it("海にある物の名前を、近くの島に載せない", () => {
@@ -107,6 +108,38 @@ describe("ホイールと指(裁定B136)", () => {
   });
 });
 
+describe("寄っている途中で押したとき(裁定B142)", () => {
+  function Flying() {
+    const map = useMapCamera({ home: () => ({ cx: 0, cy: 0, k: 1 }), wheel: "zoom", minK: 0.1, maxK: 10 });
+    return <><svg ref={map.ref} data-testid="map" data-x={map.camera.cx} {...map.handlers} /><button onClick={() => map.flyTo({ cx: 500, cy: 0, k: 1 })}>寄る</button></>;
+  }
+  const x = () => Number(screen.getByTestId("map").getAttribute("data-x"));
+  const pause = () => act(() => new Promise<void>((done) => { setTimeout(done, 60); }));
+  const press = { pointerId: 1, pointerType: "mouse", button: 0, clientX: 10, clientY: 10 };
+
+  it("押している間は止まり、引かずに離したら行き先まで動く", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    // jsdom が渡す時刻は、performance.now() と起点が違う。
+    vi.stubGlobal("requestAnimationFrame", (step: FrameRequestCallback) => setTimeout(() => act(() => step(performance.now())), 16));
+    vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+    try {
+      render(<Flying />);
+      fireEvent.click(screen.getByRole("button", { name: "寄る" }));
+      await pause();
+      fireEvent.pointerDown(screen.getByTestId("map"), press);
+      const held = x();
+      expect(held).toBeGreaterThan(0);
+      expect(held).toBeLessThan(500);
+      await pause();
+      expect(x()).toBe(held);
+      fireEvent.pointerUp(screen.getByTestId("map"), press);
+      await vi.waitFor(() => expect(x()).toBe(500), { timeout: 2000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("背の低い画面(裁定B136)", () => {
   it("余白で器を使い切らず、図を見せる高さを残す", () => {
     for (const h of [335, 350, 390]) {
@@ -138,6 +171,16 @@ describe("横のカード(裁定B136)", () => {
     act(() => close.focus());
     fireEvent.click(close);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "行" }));
+  });
+
+  it("同じ詳細のまま押したボタンが消えたら、見出しへフォーカスを移す(裁定B142)", () => {
+    const card = (button: boolean) => (
+      <MapCard detail={{ key: "a", label: "商品" }}><h2>商品</h2>{button ? <button>ここを中心にする</button> : null}</MapCard>
+    );
+    const { rerender } = render(card(true));
+    act(() => screen.getByRole("button", { name: "ここを中心にする" }).focus());
+    rerender(card(false));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "商品" }));
   });
 
   it("詳細は先頭から見せ、閉じたら一覧の読んでいた場所へ戻す", () => {

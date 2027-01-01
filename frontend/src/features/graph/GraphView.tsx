@@ -12,6 +12,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -33,7 +34,7 @@ import { GraphFilters } from "./GraphFilters";
 import { cameraAt, cameraToFit, cameraToFitWidth, isInOpenArea, viewBoxOf, zoomBucket, type Size } from "../map/camera";
 import { mapInsets, useStacked, WIDE_MIN } from "../map/insets";
 import { labelAnchor, placeLabels, shortenDistinct, type LabelRequest, type LabelSide } from "../map/labels";
-import { CloseButton, MapCard, ZoomControls } from "../map/MapParts";
+import { CloseButton, Icon, MapCard, ZoomControls } from "../map/MapParts";
 import { useMapCamera } from "../map/useMapCamera";
 import { filterGraph } from "./graph-filter";
 import {
@@ -74,6 +75,31 @@ function dotScale(k: number): number {
   return k > 1 ? k ** -0.6 : 1;
 }
 
+/** 利用者がその場で開いた物(「図に足す」と「+N件」)。 */
+interface Opened {
+  readonly lanes: ReadonlySet<string>;
+  readonly types: Readonly<Record<string, ReadonlySet<string>>>;
+}
+const NOTHING_OPENED: Opened = { lanes: new Set(), types: {} };
+
+/** 次の図が届くまで見せておく図。 */
+interface Figure {
+  readonly source: object;
+  readonly model: GraphModel;
+  readonly visibleModel: GraphModel;
+  readonly layout: GraphLayout;
+  readonly layoutResult: GraphLayoutResult;
+  readonly graphs: EntityDetailResponse["graphs"];
+  readonly filterKey: string;
+  /** 取得元が言った打ち切り。図を残す間も、告知を落とさない(裁定B82)。 */
+  readonly nodesTruncated: boolean;
+  readonly edgesTruncated: boolean;
+}
+
+function isSamePlace(at: { readonly x: number; readonly y: number } | null, e: { readonly clientX: number; readonly clientY: number }): boolean {
+  return at !== null && at.x === e.clientX && at.y === e.clientY;
+}
+
 function isKeyboardFocus(el: Element): boolean {
   try {
     return el.matches(":focus-visible");
@@ -83,14 +109,19 @@ function isKeyboardFocus(el: Element): boolean {
 }
 
 export function GraphView(props: GraphViewProps): JSX.Element {
-  const { center, waiting, params, onParamsChange, onRecenter, onUseAsPathStart, supplied, showDepth = true, frame = "inline", panel } = props;
+  const { center, waiting, params, onParamsChange, onRecenter, onUseAsPathStart, supplied, showDepth = true, frame = "inline", panel, back } = props;
 
   // --- 展開・折り畳みの状態(このコンポーネントだけが持つ。URLには載せない) ---
-  const [expandedLanes, setExpandedLanes] = useState<ReadonlySet<string>>(new Set());
-  const [expandedTypes, setExpandedTypes] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
+  // 中心ごとに持つ。点を1つ見て戻るたびに、足した物を足し直させない。
+  const [opened, setOpened] = useState<Readonly<Record<string, Opened>>>({});
+  const openedKey = supplied ? "" : center?.id_path ?? "";
+  const { lanes: expandedLanes, types: expandedTypes } = opened[openedKey] ?? NOTHING_OPENED;
+  const open = useCallback((change: (prev: Opened) => Opened) => {
+    setOpened((prev) => ({ ...prev, [openedKey]: change(prev[openedKey] ?? NOTHING_OPENED) }));
+  }, [openedKey]);
   const [detailsCache, setDetailsCache] = useState<Readonly<Record<string, EntityDetailResponse>>>({});
   const [showTable, setShowTable] = useState(false);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [pointedId, setHoveredId] = useState<string | null>(null);
   const [hoveredEdgeKey, setHoveredEdgeKey] = useState<string | null>(null);
   const [selectedEdgeKey, setSelectedEdgeKey] = useState<string | null>(null);
 
@@ -98,15 +129,13 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   const resetCameraRef = useRef<() => void>(() => {});
   const resetCamera = useCallback(() => resetCameraRef.current(), []);
 
+  useEffect(() => { setOpened(({ "": _, ...rest }) => rest); }, [supplied?.raw]);
   useEffect(() => {
-    setExpandedLanes(new Set());
-    setExpandedTypes({});
     setShowTable(false);
-    resetCamera();
     setHoveredId(null);
     setHoveredEdgeKey(null);
     setSelectedEdgeKey(null);
-  }, [center?.id_path, supplied?.raw, resetCamera]);
+  }, [center?.id_path, supplied?.raw]);
 
   // --- データ取得 -----------------------------------------------------------
   // **外からグラフを与えられたら取りに行かない**(裁定B109)。
@@ -116,6 +145,15 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   const nbhdKey = supplied || !center ? null : `${center.id_path}|${params.depth}`;
   const nbhdQuery = useApiQuery(nbhdKey, () => neighborhood(center!.id_path, { depth: params.depth }));
   const hasSubject = Boolean(supplied || center);
+
+  // **次の図が届くまで、いまの図を消さない**(裁定B142)。点を押すたびに図が
+  // 消えて「取得中」だけになると、どこから来たか分からなくなる。残すのは、
+  // 次の中心がいまの図に出ているときだけ——無関係な対象へ移るときに残すと、
+  // 別の対象の図を見せることになる。
+  const figureRef = useRef<Figure | null>(null);
+  const held = nbhdQuery.status === "loading" && !supplied && figureRef.current?.model.nodes.some((n) => n.idPath === center?.id_path)
+    ? figureRef.current
+    : null;
 
   const selectedIdPath = params.selected ?? null;
   useEffect(() => { setSelectedEdgeKey(null); }, [selectedIdPath]);
@@ -162,7 +200,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
       });
     }
     const nbhd = nbhdQuery.data;
-    if (!nbhd) return null;
+    if (!nbhd) return held?.model ?? null;
     const merged = mergeRawGraphs([rawGraphFromNeighborhood(nbhd), ...additions]);
     return buildGraphModel({
       raw: merged,
@@ -170,13 +208,13 @@ export function GraphView(props: GraphViewProps): JSX.Element {
       fanoutTruncatedIds: new Set(nbhd.fanout_truncated_nodes),
       hasMoreOverrides,
     });
-  }, [supplied, nbhdQuery.data, additions, hasMoreOverrides]);
+  }, [supplied, nbhdQuery.data, additions, hasMoreOverrides, held]);
 
   // URLから読むたびに新しい配列になるので、中身で比べる。
-  const filterKey = `${(params.types ?? []).join(",")}|${(params.predicates ?? []).join(",")}`;
-  const visibleModel = useMemo(() => model ? filterGraph(model, params) : null, [model, filterKey]);
-  const graphs = useMemo(() => Object.assign({}, nbhdQuery.data?.graphs, supplied?.graphs,
-    ...Object.values(detailsCache).map((d) => d.graphs)), [nbhdQuery.data, supplied?.graphs, detailsCache]);
+  const filterKey = held?.filterKey ?? `${(params.types ?? []).join(",")}|${(params.predicates ?? []).join(",")}`;
+  const visibleModel = useMemo(() => held?.visibleModel ?? (model ? filterGraph(model, params) : null), [model, filterKey, held]);
+  const graphs: EntityDetailResponse["graphs"] = useMemo(() => Object.assign({}, held?.graphs, nbhdQuery.data?.graphs, supplied?.graphs,
+    ...Object.values(detailsCache).map((d) => d.graphs)), [held, nbhdQuery.data, supplied?.graphs, detailsCache]);
   const selectedEdge = visibleModel?.edges.find((e) => e.key === selectedEdgeKey);
   const modelNodeById = useMemo(() => new Map(model?.nodes.map((n) => [n.id, n])), [model]);
 
@@ -201,15 +239,37 @@ export function GraphView(props: GraphViewProps): JSX.Element {
 
   const layoutResult: GraphLayoutResult = useMemo(() => {
     if (!visibleModel) return EMPTY_LAYOUT;
+    if (held?.layout === params.layout) return held.layoutResult;
     if (params.layout === "organic") return layoutOrganic(visibleModel);
     return params.layout === "graph"
       ? layoutGraph(visibleModel)
       // 強調するノード(検索のヒット)を折り畳みで隠さない(裁定B109)。
       : layoutLanes(visibleModel, { expandedLanes, priorityIds: new Set([...emphasizedIds, ...visibleModel.nodes.filter((n) => n.idPath === params.selected).map((n) => n.id)]) });
-  }, [visibleModel, params.layout, expandedLanes, emphasizedIds, params.selected]);
+  }, [visibleModel, params.layout, expandedLanes, emphasizedIds, params.selected, held]);
+
+  /** いま見せている図の出どころ。これが変わったら、図が入れ替わったことになる。 */
+  const source: object | null = supplied?.raw ?? nbhdQuery.data ?? held?.source ?? null;
+  const nodesTruncated = (supplied ?? held)?.nodesTruncated ?? nbhdQuery.data?.nodes_truncated ?? false;
+  const edgesTruncated = (supplied ?? held)?.edgesTruncated ?? nbhdQuery.data?.edges_truncated ?? false;
+  if (!held || held.layout !== params.layout) {
+    figureRef.current = source && model && visibleModel && !supplied
+      ? { source, model, visibleModel, layout: params.layout, layoutResult, graphs, filterKey, nodesTruncated, edgesTruncated }
+      : null;
+  }
 
   const nodeById = useMemo(() => new Map(layoutResult.nodes.map((n) => [n.id, n])), [layoutResult.nodes]);
   const isDots = params.layout === "organic";
+  // 点を押すと図のほうが動き、ポインタの下に別の点が来る。ブラウザはそれも
+  // 「入った」「動いた」と知らせる。**利用者が動かすまでは、指したことにしない**
+  // ——見たい図が、無関係な点の強調で薄くなる。位置が前と同じなら、動いていない。
+  const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const trackPointer = useCallback((e: { clientX: number; clientY: number }) => {
+    const moved = !isSamePlace(pointer.current, e);
+    pointer.current = { x: e.clientX, y: e.clientY, moved };
+  }, []);
+  // 図が入れ替わると、指していた点が「離れた」と言わずに消えることがある。
+  // 無い点を指したままにすると、図全体が薄いままになる。
+  const hoveredId = pointedId !== null && nodeById.has(pointedId) ? pointedId : null;
 
   // --- 視点 ---------------------------------------------------------------------
   const shownNode = layoutResult.nodes.find((n) => n.idPath === params.selected);
@@ -237,13 +297,45 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     [bounds, frame, hasPanel, stacked, isDots],
   );
   const map = useMapCamera({ home, wheel: frame === "full" && !stacked ? "zoom" : "modifier" });
-  const { size, camera, flyTo, zoomBy, wasDrag } = map;
+  const { size, camera, flyTo, jumpTo, zoomBy, wasDrag } = map;
   resetCameraRef.current = map.reset;
   const insets = mapInsets(size, frame, hasCard, stacked);
   const viewBox = viewBoxOf(camera, size);
   const bucket = zoomBucket(camera.k);
 
-  useEffect(() => { resetCamera(); }, [params.layout, filterKey, resetCamera]);
+  // 図が入れ替わったら、**押した点を画面の同じ場所に置いたまま**新しい図を描き、
+  // そこから全体が見える視点へ寄る。目で追っていた点を見失わせない(裁定B142)。
+  const shownBefore = useRef<{ nodes: typeof nodeById; camera: typeof camera } | null>(null);
+  const flying = useRef(false);
+  useLayoutEffect(() => {
+    setHoveredId(null);
+    setHoveredEdgeKey(null);
+    const before = shownBefore.current;
+    const now = model && !supplied ? nodeById.get(model.centerId) : undefined;
+    const was = now && before?.nodes.get(now.id);
+    if (!before || !now || !was) {
+      resetCamera();
+      return;
+    }
+    const to = { x: now.x + now.w / 2, y: now.y + now.h / 2 };
+    const { k } = before.camera;
+    jumpTo({
+      cx: to.x + before.camera.cx - (was.x + was.w / 2),
+      cy: to.y + before.camera.cy - (was.y + was.h / 2),
+      k,
+    });
+    const whole = home(size);
+    // 見えていてほしいのは選んだ点。図の中から探した点は、中心とは限らない。
+    const look = shownNode ? { x: shownNode.x + shownNode.w / 2, y: shownNode.y + shownNode.h / 2 } : to;
+    flyTo(isInOpenArea(look, whole, size, insets) ? null : cameraAt(look, whole.k, size, insets));
+    flying.current = true;
+    // 図が入れ替わったときだけ動かす。ほかは、その時点の値を読むだけである。
+  }, [source]);
+  useLayoutEffect(() => {
+    shownBefore.current = source && !supplied ? { nodes: nodeById, camera } : null;
+  });
+
+  useEffect(() => { if (!flying.current) resetCamera(); }, [params.layout, filterKey, resetCamera]);
   // 選んだ点が画面の外やカードの下にあるときだけ寄る。見えている点を選んで
   // 図が動くと、どこを見ていたか分からなくなる。
   const showPoint = useCallback((point: { x: number; y: number }) => {
@@ -256,8 +348,13 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   // 選択・並べ方・その点の位置が変わったときだけ寄る。詳細が届くなどで配列が
   // 作り直されるたびに寄ると、利用者が動かした視点を引き戻す。
   useEffect(() => {
+    // 入れ替わった直後は、上で決めた視点へ動いている途中である。
+    if (flying.current) {
+      flying.current = false;
+      return;
+    }
     if (map.measured && shownX !== undefined && shownY !== undefined) showPointRef.current({ x: shownX, y: shownY });
-  }, [map.measured, params.selected, params.layout, shownX, shownY]);
+  }, [map.measured, params.selected, params.layout, shownX, shownY, source]);
 
   // --- 点の名前 -------------------------------------------------------------------
   const labelRequests: readonly LabelRequest[] = useMemo(() => {
@@ -286,11 +383,12 @@ export function GraphView(props: GraphViewProps): JSX.Element {
         y: cy,
         r: (n.w / 2) * scale,
         fontSize: hub ? HUB_LABEL_SIZE : DOT_LABEL_SIZE,
+        must: !supplied && n.id === model?.centerId,
         priority: (n.id === model?.centerId ? 1000 : 0) + (emphasizedIds.has(n.id) ? 100 : 0) + n.degree,
         sides,
       };
     });
-  }, [isDots, layoutResult.nodes, adjacency, nodeById, emphasizedIds, model?.centerId, bucket]);
+  }, [isDots, layoutResult.nodes, adjacency, nodeById, emphasizedIds, model?.centerId, supplied, bucket]);
   const labelById = useMemo(() => new Map(labelRequests.map((r) => [r.id, r])), [labelRequests]);
   const placedLabels = useMemo(() => placeLabels(labelRequests, labelRequests, bucket), [labelRequests, bucket]);
   const hiddenLabelCount = labelRequests.length - placedLabels.size;
@@ -302,11 +400,11 @@ export function GraphView(props: GraphViewProps): JSX.Element {
       edgeCount: model?.edges.length ?? 0,
       // 打ち切りは**取得元が言ったことをそのまま運ぶ**。合算グラフでは
       // 呼び出し側が集約して渡す(`SuppliedGraph` のdocstring参照)。
-      nodesTruncated: supplied ? supplied.nodesTruncated : nbhdQuery.data?.nodes_truncated ?? false,
-      edgesTruncated: supplied ? supplied.edgesTruncated : nbhdQuery.data?.edges_truncated ?? false,
+      nodesTruncated,
+      edgesTruncated,
       fanoutTruncatedCount: model?.nodes.filter((n) => n.hasMore).length ?? 0,
     }),
-    [model, nbhdQuery.data, supplied],
+    [model, nodesTruncated, edgesTruncated],
   );
 
   // --- 選択 --------------------------------------------------------------------
@@ -314,7 +412,12 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     if (!params.selected) return null;
     return layoutResult.nodes.find((n) => n.idPath === params.selected) ?? null;
   }, [layoutResult.nodes, params.selected]);
-  const isCenterSelected = !!selectedNode && !!model && selectedNode.id === model.centerId;
+  // 合算した図の `centerId` は並べ始めの点で、中心ではない(`SuppliedGraph`)。
+  const isCenterNode = useCallback(
+    (n: PlacedNode) => !supplied && (n.idPath === center?.id_path || (!held && n.id === model?.centerId)),
+    [supplied, center?.id_path, held, model?.centerId],
+  );
+  const isCenterSelected = !!selectedNode && isCenterNode(selectedNode);
   const selectedExpandedTypes = selectedNode ? expandedTypes[selectedNode.id] ?? new Set<string>() : new Set<string>();
 
   const setSelected = useCallback(
@@ -325,35 +428,33 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     [onParamsChange, params],
   );
 
+  // 次の図を待つ間に別の点を押したら、戻る先は「待っていた中心」である。
+  const centerNode = model && (model.nodes.find((n) => n.idPath === center?.id_path) ?? modelNodeById.get(model.centerId));
+  const centerName = centerNode ? displayLabel(centerNode) : "";
+  const recenter = useCallback((idPath: string) => onRecenter(idPath, centerName), [onRecenter, centerName]);
+
+  // **点を押したら、その点を中心にした図へ移る**(裁定B142)。いまの中心を
+  // 押したときは移る先が無いので、詳細の開け閉めだけをする。
   const handleNodeClick = useCallback(
     (n: PlacedNode) => {
-      setSelected(n.idPath === params.selected ? undefined : n.idPath);
+      if (isCenterNode(n)) setSelected(n.idPath === params.selected ? undefined : n.idPath);
+      else recenter(n.idPath);
     },
-    [setSelected, params.selected],
+    [isCenterNode, setSelected, recenter, params.selected],
   );
 
   const handleExpandType = useCallback(
     (typeKey: string) => {
       if (!selectedNode) return;
       const id = selectedNode.id;
-      setExpandedTypes((prev) => {
-        const cur = prev[id] ?? new Set<string>();
-        if (cur.has(typeKey)) return prev;
-        const next = new Set(cur);
-        next.add(typeKey);
-        return { ...prev, [id]: next };
-      });
+      open((prev) => ({ ...prev, types: { ...prev.types, [id]: new Set([...(prev.types[id] ?? []), typeKey]) } }));
     },
-    [selectedNode],
+    [selectedNode, open],
   );
 
   const handleExpandLane = useCallback((laneKey: string) => {
-    setExpandedLanes((prev) => {
-      const next = new Set(prev);
-      next.add(laneKey);
-      return next;
-    });
-  }, []);
+    open((prev) => ({ ...prev, lanes: new Set([...prev.lanes, laneKey]) }));
+  }, [open]);
 
   const handleOpenDetail = useCallback((idPath: string) => {
     navigate({ name: "entity", idPath });
@@ -459,7 +560,8 @@ export function GraphView(props: GraphViewProps): JSX.Element {
             const t = nodeById.get(e.target);
             if (!s || !t) return null;
             const touchesHovered = hoveredId ? e.source === hoveredId || e.target === hoveredId : false;
-            const touchesSelected = e.source === selectedNode?.id || e.target === selectedNode?.id;
+            // 中心はほとんどの線に触れるので、名前を全部出すと点の名前を覆う。
+            const touchesSelected = !isCenterSelected && (e.source === selectedNode?.id || e.target === selectedNode?.id);
             const active = e.key === hoveredEdgeKey || touchesHovered || selectedEdgeKey === e.key;
             const dim = hoveredId ? !touchesHovered : false;
             const midX = (s.x + s.w / 2 + t.x + t.w / 2) / 2;
@@ -475,7 +577,8 @@ export function GraphView(props: GraphViewProps): JSX.Element {
                 onClick={() => { if (!wasDrag()) setSelectedEdgeKey((k) => k === e.key ? null : e.key); }}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEdgeKey((k) => k === e.key ? null : e.key); } }}
                 onFocus={(event) => { setHoveredEdgeKey(e.key); if (isKeyboardFocus(event.currentTarget)) showPointRef.current({ x: midX, y: midY }); }} onBlur={() => setHoveredEdgeKey(null)}
-                onMouseEnter={() => setHoveredEdgeKey(e.key)} onMouseLeave={() => setHoveredEdgeKey(null)}>
+                onMouseEnter={(event) => { if (!isSamePlace(pointer.current, event)) setHoveredEdgeKey(e.key); }}
+                onMouseMove={() => { if (pointer.current?.moved) setHoveredEdgeKey(e.key); }} onMouseLeave={() => setHoveredEdgeKey(null)}>
                 <path d={d} className="jg-graph-edge__hit" />
                 <path d={d} className="jg-graph-edge__path" />
                 {!isDots || active ? <path d={e.d} className="jg-graph-edge__arrow" markerEnd="url(#jg-arrow)" /> : null}
@@ -527,7 +630,8 @@ export function GraphView(props: GraphViewProps): JSX.Element {
                 aria-label={`${typeLabel(n.type)}: ${full}`}
                 onClick={() => { if (!wasDrag()) handleNodeClick(n); }}
                 onKeyDown={(e) => handleNodeKeyDown(e, n)}
-                onMouseEnter={() => setHoveredId(n.id)}
+                onMouseEnter={(e) => { if (!isSamePlace(pointer.current, e)) setHoveredId(n.id); }}
+                onMouseMove={() => { if (pointer.current?.moved) setHoveredId(n.id); }}
                 onFocus={(e) => { setHoveredId(n.id); if (isKeyboardFocus(e.currentTarget)) showPointRef.current({ x: n.x + n.w / 2, y: n.y + n.h / 2 }); }}
                 onBlur={() => setHoveredId(null)}
                 onMouseLeave={() => setHoveredId((h) => (h === n.id ? null : h))}
@@ -553,6 +657,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
                           textAnchor={anchor.textAnchor}
                           style={{ fontSize: label.fontSize }}
                           data-hub={label.fontSize === HUB_LABEL_SIZE}
+                          data-must={label.must}
                         >
                           {label.text}
                         </text>
@@ -589,7 +694,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     );
   }, [
     model, params.layout, params.selected, params.axes, layoutResult, nodeById, adjacency, emphasizedIds, emphasisTag,
-    supplied?.emphasizedIds, hoveredId, hoveredEdgeKey, selectedEdgeKey, selectedNode, axisFilterActive, isDots,
+    supplied?.emphasizedIds, hoveredId, hoveredEdgeKey, selectedEdgeKey, selectedNode, isCenterSelected, axisFilterActive, isDots,
     labelById, placedLabels, handleExpandLane, handleNodeClick, handleNodeKeyDown, wasDrag,
   ]);
 
@@ -601,7 +706,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
     model && visibleModel && visibleModel !== model
       ? `絞り込み後: ${visibleModel.nodes.length}点・${visibleModel.edges.length}関係（起点を含む）。`
       : "",
-    hiddenLabelCount > 0 ? `名前を出していない点が${hiddenLabelCount}件あります。拡大するか、点を選ぶと出ます。` : "",
+    hiddenLabelCount > 0 ? `名前を出していない点が${hiddenLabelCount}件あります。拡大すると出ます。` : "",
   ].filter(Boolean).join(" ");
   // 狭い画面では操作の列に文を置く高さが無いので、カードの中へ移す。
   // **消さない**——省いた物があることは、どの大きさの画面でも言う(裁定B82)。
@@ -635,7 +740,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
       detail={detailQuery}
       expandedTypes={selectedExpandedTypes}
       onExpandType={handleExpandType}
-      onRecenter={onRecenter}
+      onRecenter={recenter}
       onOpenDetail={handleOpenDetail}
       onUseAsPathStart={onUseAsPathStart}
       onClose={() => setSelected(undefined)}
@@ -645,6 +750,19 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   const detailInfo = selectedEdge
     ? { key: selectedEdge.key, label: predicateLabel(selectedEdge.predicate) }
     : selectedNode ? { key: selectedNode.id, label: displayLabel(selectedNode) } : null;
+
+  // 最初の図まで戻ると「戻る」は消える。押した人のフォーカスを図へ移す。
+  // 戻る先がいまの図に無いと、図も一度消える。次の図が現れるまで待つ。
+  const root = useRef<HTMLDivElement>(null);
+  const backFocused = useRef(false);
+  const hasBack = back !== undefined;
+  useLayoutEffect(() => {
+    if (hasBack || !backFocused.current) return;
+    const svg = root.current?.querySelector<SVGSVGElement>(".jg-graph-svg");
+    if (!svg) return;
+    backFocused.current = false;
+    if (document.activeElement === document.body) svg.focus({ preventScroll: true });
+  });
 
   // 開いている物を、上にある順に1つずつ閉じる。
   const handleEscape = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -659,15 +777,22 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   };
 
   return (
-    <div className={`jg-graph-view jg-graph-view--${frame}`} data-card={hasCard} onKeyDown={handleEscape}>
+    <div ref={root} className={`jg-graph-view jg-graph-view--${frame}`} data-card={hasCard} onKeyDown={handleEscape}>
       {hasSubject ? (
         <div className="jg-graph-view__top">
+          {back ? (
+            <button type="button" className="jg-mapchip jg-graph-back" onClick={back.onBack}
+              onFocus={() => { backFocused.current = true; }} onBlur={() => { backFocused.current = false; }}>
+              <Icon d="M15 5l-7 7 7 7" size={18} />
+              <span className="jg-graph-back__name">{back.label}</span>に戻る
+            </button>
+          ) : null}
           <AxisChips axes={params.axes} presentAxes={presentAxes} onAxesChange={handleAxesChange} />
         </div>
       ) : null}
 
       {!hasSubject && waiting ? <div className="jg-graph-view__message"><Loading label={waiting} /></div> : null}
-      {nbhdQuery.status === "loading" ? <div className="jg-graph-view__message"><Loading label="つながりを取得中" /></div> : null}
+      {nbhdQuery.status === "loading" ? <div className={`jg-graph-view__message${held ? " jg-graph-view__message--over" : ""}`}><Loading label="つながりを取得中" /></div> : null}
       {nbhdQuery.status === "error" ? <div className="jg-graph-view__message"><ErrorBox>{nbhdQuery.error.message}</ErrorBox></div> : null}
       {nbhdQuery.status === "ready" && nbhdQuery.data === null ? <div className="jg-graph-view__message"><Empty>つながりが見つかりませんでした。</Empty></div> : null}
 
@@ -722,8 +847,13 @@ export function GraphView(props: GraphViewProps): JSX.Element {
           style={svgStyle}
           role="group"
           tabIndex={0}
-          aria-label="つながりの図。矢印キーで移動、＋と−で拡大縮小"
+          aria-label="つながりの図。点を押すと、その点を中心にした図に切り替わります。矢印キーで移動、＋と−で拡大縮小"
+          aria-busy={held !== null}
           {...map.handlers}
+          onMouseMoveCapture={trackPointer}
+          // ダブルクリックの2回目は、図が動いたあとで別の物に当たる。どこに
+          // 当たっても、1回目で開いた詳細を閉じたり替えたりしない。
+          onClickCapture={(e) => { trackPointer(e); if (e.detail > 1) e.stopPropagation(); }}
           onClick={(e) => { if (!wasDrag()) handleSvgClick(e); }}
         >
           <defs>

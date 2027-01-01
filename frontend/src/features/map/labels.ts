@@ -21,6 +21,8 @@ export interface LabelRequest {
   readonly sides?: readonly LabelSide[];
   /** 点に重なっても置く。土地の名前のように、必ず読めてほしいもの。 */
   readonly overDots?: boolean;
+  /** 点を避けると置けないときは、点に重ねてでも置く(図の中心の名前)。 */
+  readonly must?: boolean;
   /** この円(中心は図の座標、半径は画面のpx)からはみ出すなら置かない。 */
   readonly within?: LabelCircle;
   /** この円(単位は within と同じ)に少しでもかかるなら置かない。 */
@@ -109,11 +111,14 @@ export function placeLabels(
   const placed = new Map<string, PlacedLabel>();
   const ordered = [...requests].sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const req of ordered) {
-    for (const side of req.sides ?? DEFAULT_SIDES) {
+    const sides = req.sides ?? DEFAULT_SIDES;
+    // 2巡目は、点に重ねてよい物だけ。
+    for (const [i, side] of [...sides, ...(req.must ? sides : [])].entries()) {
+      const overDots = req.overDots || i >= sides.length;
       const box = boxFor(req.x * k, req.y * k, req, side);
       if (req.within && !isWithin(box, k, req.within)) continue;
       if (req.avoid?.some((c) => touches(box, k, c))) continue;
-      if (taken.some((t) => t.id !== req.id && !(req.overDots && t.dot) && overlaps(t.box, box))) continue;
+      if (taken.some((t) => t.id !== req.id && !(overDots && t.dot) && overlaps(t.box, box))) continue;
       placed.set(req.id, { id: req.id, side });
       taken.push({ id: `${req.id}#label`, box });
       break;

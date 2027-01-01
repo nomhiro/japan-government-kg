@@ -17,7 +17,7 @@ import { useRoute } from "../../app/useRoute";
 import { Band, Caveat, ErrorBox, Loading, Truncation } from "../../components/ui";
 import { predicateLabel, typeLabel } from "../../labels";
 import { GraphView } from "../graph/GraphView";
-import { navigate, parseGraphParams, replaceGraphParams, routeToHash, type GraphLayout, type GraphParams } from "../../router";
+import { entityHash, graphFrom, navigate, parseGraphParams, pushGraphHash, replaceGraphParams, routeToHash, type GraphLayout, type GraphParams } from "../../router";
 import { EntityHeader } from "./EntityHeader";
 import { FactsPanel } from "./FactsPanel";
 import { breadcrumbMinistryRef, countLabel, graphCaveatText, kindOf, unfetchedIncoming } from "./entity-model";
@@ -28,7 +28,7 @@ import { MinistryBody } from "./kinds/MinistryBody";
 import { OrganizationBody } from "./kinds/OrganizationBody";
 import { ProjectBody } from "./kinds/ProjectBody";
 import "./entity.css";
-import { displayNameWithYear } from "../../lib/display-name";
+import { displayName, displayNameWithYear } from "../../lib/display-name";
 
 export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
   // ハッシュの変化(グラフの状態。深さ・並べ方・軸の絞り込み・選択)を
@@ -97,6 +97,15 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
   // お金の流れを持つ型は左から右へ段で並べ、ほかは点と線で見せる(裁定B136)。
   const defaultLayout: GraphLayout = kind === "project" || kind === "expenditure" ? "lanes" : "organic";
   const graphParams: GraphParams = parseGraphParams(location.hash, { defaultLayout });
+  // 図の中だけを先へ辿れる。本文は、このページの対象のまま動かさない(裁定B142)。
+  const movedTo = graphParams.center;
+  const from = graphFrom();
+  const back = from
+    ? { label: from, onBack: () => history.back() }
+    : movedTo
+      // 中心を移したURLを直接開いたときは、戻る履歴が無い。
+      ? { label: displayName(entity), onBack: () => replaceGraphParams(idPath, { ...graphParams, center: undefined, selected: undefined }, defaultLayout) }
+      : undefined;
   const canLoadMore = entity.relationships_truncated && (limit === undefined || limit < ENTITY_RELATIONSHIPS_LIMIT.max);
 
   const unfetched = unfetchedIncoming(entity);
@@ -136,13 +145,15 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
           <h2 className="jg-h2">つながり</h2>
           <GraphView
             frame="inline"
-            center={centerRef}
+            center={movedTo ? { id_path: movedTo } : centerRef}
             params={graphParams}
             onParamsChange={(next) => replaceGraphParams(idPath, next, defaultLayout)}
-            onRecenter={(nextIdPath) => navigate({ name: "entity", idPath: nextIdPath })}
+            onRecenter={(next, name) => pushGraphHash(
+              entityHash(idPath, { ...graphParams, center: next, selected: next, types: [], predicates: [] }, defaultLayout), name)}
+            back={back}
             onUseAsPathStart={(nextIdPath) => navigate({ name: "path", from: nextIdPath })}
           />
-          <Caveat>{graphCaveatText(kind)}</Caveat>
+          <Caveat>{graphCaveatText(movedTo ? "generic" : kind)}</Caveat>
         </div>
       </Band>
 

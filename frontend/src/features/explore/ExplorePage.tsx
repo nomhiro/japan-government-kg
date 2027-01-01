@@ -5,7 +5,7 @@ import { useRoute } from "../../app/useRoute";
 import { Empty, ErrorBox, Loading, TypeBadge } from "../../components/ui";
 import { displayName } from "../../lib/display-name";
 import { latestFiscalYear, ministriesForFiscalYear } from "../../lib/overview-format";
-import { EXPLORE_DEFAULT_LAYOUT, exploreHash, navigate, parseGraphParams, replaceExploreParams } from "../../router";
+import { EXPLORE_DEFAULT_LAYOUT, exploreHash, graphFrom, navigate, parseGraphParams, pushGraphHash, replaceExploreParams } from "../../router";
 import { GraphView } from "../graph/GraphView";
 
 export function ExplorePage({ center }: { center?: string }) {
@@ -22,12 +22,14 @@ export function ExplorePage({ center }: { center?: string }) {
   const entity: EntityRef | undefined = detail.status === "ready" && detail.data ? detail.data : undefined;
   const params = parseGraphParams(location.hash, { defaultLayout: EXPLORE_DEFAULT_LAYOUT });
 
+  const from = graphFrom();
+
   const panel = (
     <div className="jg-panel">
       <div className="jg-stack jg-stack--3">
         {entity ? <div><TypeBadge type={entity.type} /></div> : null}
         <h1 className="jg-panel__title">{entity ? `${displayName(entity)}のつながり` : "つながりを辿る"}</h1>
-        <p className="jg-sm jg-ink2">点を選ぶと内容と出典が出ます。そこを中心にして、さらに先へ進めます。</p>
+        <p className="jg-sm jg-ink2">点を押すと、その点を中心にした図に切り替わり、内容と出典が出ます。</p>
       </div>
       {unavailable ? <ErrorBox>{unavailable}</ErrorBox> : null}
       {!unavailable && overview.status === "error" ? <ErrorBox>府省の一覧をいま取得できません。対象のURLがあれば、その図は表示できます。</ErrorBox> : null}
@@ -70,10 +72,12 @@ export function ExplorePage({ center }: { center?: string }) {
     <GraphView
       frame="full"
       panel={panel}
-      center={entity}
+      // 図は id だけで引ける。名前が届くのを待つと、切り替えが2回分遅くなる。
+      center={!unavailable && idPath ? { id_path: idPath } : undefined}
       params={params}
       onParamsChange={(next) => { if (idPath) replaceExploreParams(idPath, next); }}
-      onRecenter={(next) => { location.hash = exploreHash(next, { ...params, selected: undefined, types: [], predicates: [] }); }}
+      onRecenter={(next, name) => pushGraphHash(exploreHash(next, { ...params, selected: next, types: [], predicates: [] }), name)}
+      back={from ? { label: from, onBack: () => history.back() } : undefined}
       onUseAsPathStart={(from) => navigate({ name: "path", from })}
     />
   );

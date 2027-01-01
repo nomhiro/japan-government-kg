@@ -39,7 +39,7 @@ export interface GraphViewProps {
    * ——図が届いてから部品ごと入れ替えると、横のカードが作り直され、読んでいた
    * 一覧の位置と、押そうとしていたボタンが消える(裁定B136)。
    */
-  readonly center?: EntityRef;
+  readonly center?: Pick<EntityRef, "id_path">;
   /** 図を待っている間、図の場所に出す文。 */
   readonly waiting?: string;
   /**
@@ -64,8 +64,13 @@ export interface GraphViewProps {
    * 呼び出し側が `replaceGraphParams` でURLに書き戻す(履歴を積まない)。
    */
   readonly onParamsChange: (next: GraphParams) => void;
-  /** 中心を移す(別のエンティティ画面へ遷移する)。 */
-  readonly onRecenter: (idPath: string) => void;
+  /**
+   * 点を押したので、その点を中心にした図へ移る(裁定B142)。
+   * `from` はいまの中心の名前。戻る操作の行き先として出す。
+   */
+  readonly onRecenter: (idPath: string, from: string) => void;
+  /** 前の図に戻る操作。戻る先が無ければ渡さない。 */
+  readonly back?: { readonly label: string; readonly onBack: () => void };
   /** 経路探索の始点にする。 */
   readonly onUseAsPathStart?: (idPath: string) => void;
 }

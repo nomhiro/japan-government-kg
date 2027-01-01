@@ -126,8 +126,26 @@ export function routeToHash(route: Route): string {
   }
 }
 
+let navigations = 0;
+
 export function navigate(route: Route): void {
+  const before = location.hash;
   location.hash = routeToHash(route);
+  if (location.hash !== before) {
+    navigations += 1;
+    return;
+  }
+  // もうその場所にいると、画面は描き直されない。ここで先頭へ送る。数えると、
+  // 次に図の点を押したときに「移る操作をした」と取り違える。
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+/**
+ * 画面を移る操作をした回数。ハッシュだけを見ると、同じ対象のページへの
+ * 明示的な移動と、図の状態の差し替えを区別できない。
+ */
+export function navigationCount(): number {
+  return navigations;
 }
 
 // ---------------------------------------------------------------------------
@@ -166,6 +184,11 @@ export interface GraphParams {
   readonly selected?: string;
   readonly types?: readonly string[];
   readonly predicates?: readonly string[];
+  /**
+   * 詳細ページの図で、中心をほかの点へ移しているときの id_path(URLでは `at`)。
+   * 探索の `center` は画面の対象そのものなので、別の名前にする。
+   */
+  readonly center?: string;
 }
 
 export const DEFAULT_GRAPH_PARAMS: GraphParams = {
@@ -197,7 +220,42 @@ export function parseGraphParams(
     selected: q.sel && q.sel.length > 0 ? q.sel : undefined,
     ...(q.types ? { types: q.types.split(",").filter(Boolean) } : {}),
     ...(q.rels ? { predicates: q.rels.split(",").filter(Boolean) } : {}),
+    ...(q.at ? { center: q.at } : {}),
   };
+}
+
+/** グラフの状態だけを差し替える(履歴を積まない)。「前の図に戻る」の行き先は保つ。 */
+function replaceHash(next: string): void {
+  if (next === location.hash) return;
+  history.replaceState(history.state, "", next);
+  // replaceState は hashchange を発火しない。購読側(useRoute)に知らせるため、
+  // 同じ形のイベントを自分で投げる。
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
+/**
+ * 図の中心を移す(裁定B142)。点を押すだけで移るので、**1回ごとに履歴を積み**、
+ * 戻る先の名前を履歴の項目に添える。ブラウザの「戻る」でも同じ所へ戻る。
+ */
+export function pushGraphHash(next: string, from: string): void {
+  if (next === location.hash) return;
+  history.pushState({ graphFrom: from }, "", next);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
+/** URLに載せるほどではないが、「戻る」で戻ったときに元に戻したい状態。 */
+export function saveInHistory(key: string, value: unknown): void {
+  history.replaceState({ ...(history.state as object | null), [key]: value }, "");
+}
+
+export function readFromHistory(key: string): unknown {
+  return (history.state as Record<string, unknown> | null)?.[key];
+}
+
+/** いまの図へ来る前の図の名前。点を押して来たのでなければ無い。 */
+export function graphFrom(): string | undefined {
+  const from = readFromHistory("graphFrom");
+  return typeof from === "string" ? from : undefined;
 }
 
 /** エンティティ画面のハッシュを、グラフの状態つきで組み立てる。 */
@@ -207,6 +265,7 @@ export function entityHash(
   defaultLayout: GraphLayout = DEFAULT_GRAPH_PARAMS.layout,
 ): string {
   const q = buildQuery({
+    at: params.center === idPath ? undefined : params.center,
     d: params.depth === DEFAULT_GRAPH_PARAMS.depth ? undefined : String(params.depth),
     lay: params.layout === defaultLayout ? undefined : params.layout,
     ax: params.axes.length > 0 ? params.axes.join(",") : undefined,
@@ -252,10 +311,7 @@ export function searchGraphHash(q: string, params: GraphParams): string {
 
 /** 検索画面のグラフの状態だけを差し替える(履歴を積まない)。 */
 export function replaceSearchGraphParams(q: string, params: GraphParams): void {
-  const next = searchGraphHash(q, params);
-  if (next === location.hash) return;
-  history.replaceState(null, "", next);
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  replaceHash(searchGraphHash(q, params));
 }
 
 /**
@@ -263,12 +319,7 @@ export function replaceSearchGraphParams(q: string, params: GraphParams): void {
  * 深さや絞り込みの操作で「戻る」が使い物にならなくなるのを避ける。
  */
 export function replaceGraphParams(idPath: string, params: GraphParams, defaultLayout?: GraphLayout): void {
-  const next = entityHash(idPath, params, defaultLayout);
-  if (next === location.hash) return;
-  history.replaceState(null, "", next);
-  // replaceState は hashchange を発火しない。購読側(useRoute/useGraphParams)に
-  // 知らせるため、同じ形のイベントを自分で投げる。
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  replaceHash(entityHash(idPath, params, defaultLayout));
 }
 
 /**
@@ -318,8 +369,5 @@ export function exploreHash(center: string | undefined, params: GraphParams): st
 }
 
 export function replaceExploreParams(center: string, params: GraphParams): void {
-  const next = exploreHash(center, params);
-  if (next === location.hash) return;
-  history.replaceState(null, "", next);
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  replaceHash(exploreHash(center, params));
 }
