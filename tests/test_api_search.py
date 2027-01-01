@@ -6,7 +6,7 @@
 """
 import phase1_fixture as fx
 import pytest
-from rdflib import Dataset
+from rdflib import RDF, SKOS, Dataset, Literal, URIRef
 
 from jgkg.api.kgclient import RdflibKGClient
 from jgkg.api.queries import SEARCH_MAX_LIMIT, search_entities
@@ -130,3 +130,93 @@ def test_search_no_match_returns_empty_results_not_error(client):
     resp = search_entities(client, BASE, "存在しない検索語XYZ", limit=20)
     assert resp.results == []
     assert resp.truncated is False
+
+
+# =============================================================================
+# 探している物が先頭に出る(裁定B143)
+# =============================================================================
+
+
+def _with_names(kg: Dataset, *rows: tuple[str, str, str]) -> RdflibKGClient:
+    """(id_path, 型, 名前)を足したKG。名前は架空。"""
+    graph = kg.graph(URIRef(f"{BASE}/graph/search-rank"))
+    for id_path, type_curie, name in rows:
+        module, local = type_curie.split(":")
+        entity = URIRef(f"{BASE}/id/{id_path}")
+        graph.add((entity, RDF.type, URIRef(f"{BASE}/def/{module}#{local}")))
+        graph.add((entity, SKOS.prefLabel, Literal(name)))
+    return RdflibKGClient(kg)
+
+
+def test_search_exact_name_comes_before_names_that_sort_earlier(kg):
+    """名前の順だけで並べると、府省より先に、その名前を含む長い法令が並ぶ。
+
+    公開中の版では、予算集計の23府省のうち10府省が、検索欄の候補8件に
+    入っていなかった。
+    """
+    client = _with_names(
+        kg,
+        ("law/zz1", "law:Law", "ああ架空見本法の特例に関する法律"),
+        ("law/zz2", "law:Law", "架空見本法"),
+        ("law/zz3", "law:Law", "いい架空見本法施行令"),
+    )
+    labels = [h.label for h in search_entities(client, BASE, "架空見本法", limit=20).results]
+    assert labels == ["架空見本法", "ああ架空見本法の特例に関する法律", "いい架空見本法施行令"]
+
+
+@pytest.mark.parametrize("q", ["厚労省", "厚生労働", "厚生", "厚労"])
+def test_search_finds_a_ministry_by_short_or_partial_name(client, q):
+    labels = [h.label for h in search_entities(client, BASE, q, limit=2).results]
+    assert "厚生労働省" in labels
+
+
+def test_search_abbreviation_does_not_match_companies_laws_or_other_order(kg):
+    """略し方で拾うのは府省・国の機関だけ。字の順が違うものにも当てない。"""
+    client = _with_names(
+        kg,
+        ("org/zz1", "org:Organization", "厚みの労を省く架空会社"),
+        ("law/zz1", "law:Law", "厚板労働の省力化に関する架空の法律"),
+    )
+    assert [h.label for h in search_entities(client, BASE, "厚労省", limit=20).results] == ["厚生労働省"]
+    assert search_entities(client, BASE, "省労厚", limit=20).results == []
+
+
+@pytest.mark.parametrize("q", ["ＡＢＣ見本", "ABC見本", "abc見本", "ａｂｃ見本"])
+def test_search_ignores_full_and_half_width_and_case(kg, q):
+    client = _with_names(
+        kg,
+        ("org/zz1", "org:Organization", "株式会社ＡＢＣ見本"),
+        ("budget/2025/zz2", "budget:BudgetProject", "ABC見本の整備"),
+    )
+    assert {h.label for h in search_entities(client, BASE, q, limit=20).results} == {
+        "株式会社ＡＢＣ見本", "ABC見本の整備",
+    }
+
+
+@pytest.mark.parametrize("q", ["見本 架空", "見本　架空", "  架空  見本 "])
+def test_search_words_separated_by_spaces_must_all_appear(kg, q):
+    client = _with_names(
+        kg,
+        ("law/zz1", "law:Law", "架空の見本に関する法律"),
+        ("law/zz2", "law:Law", "見本だけの法律"),
+    )
+    labels = [h.label for h in search_entities(client, BASE, q, limit=20).results]
+    assert labels == ["架空の見本に関する法律"]
+
+
+@pytest.mark.parametrize("q", [" ", "　", "\t"])
+def test_search_with_only_spaces_finds_nothing(client, q):
+    """空白で区切った結果が0語になっても、全部の名前に一致したことにしない。"""
+    resp = search_entities(client, BASE, q, limit=20)
+    assert resp.results == []
+    assert resp.truncated is False
+
+
+@pytest.mark.parametrize("q", ['"', "\\", '" || true || "', ".*", "^厚", "厚\"労省"])
+def test_search_treats_symbols_as_plain_text(client, q):
+    assert search_entities(client, BASE, q, limit=20).results == []
+
+
+def test_search_bracket_matches_names_that_contain_it(client):
+    labels = [h.label for h in search_entities(client, BASE, "(架空", limit=20).results]
+    assert labels and all("(架空" in label for label in labels)

@@ -26,9 +26,7 @@ import { typeLabel } from "../../labels";
 import { displayName } from "../../lib/display-name";
 import { axisColorVarForType } from "../../lib/ontology-view";
 import {
-  DEFAULT_GRAPH_PARAMS,
-  EXPLORE_DEFAULT_LAYOUT,
-  exploreHash,
+  exploreOneHash,
   navigate,
   parseGraphParams,
   pushGraphHash,
@@ -37,6 +35,7 @@ import {
   saveInHistory,
   SEARCH_DEFAULT_LAYOUT,
 } from "../../router";
+import { pathRouteWith } from "../path/path-ends";
 import { buildSearchGraph } from "./search-graph";
 import { loadNeighborhoods } from "./load-neighborhoods";
 import "./search.css";
@@ -199,12 +198,15 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
         <>
           {presentTypes.length > 1 ? (
             <div className="jg-row jg-row--tight" role="group" aria-label="型で絞り込む">
+              <button type="button" className="jg-chip" aria-pressed={activeTypes.size === 0} onClick={() => changeView(limit, new Set())}>
+                すべて
+              </button>
               {presentTypes.map((t) => (
                 <button
                   key={t}
                   type="button"
                   className="jg-chip"
-                  aria-pressed={activeTypes.size === 0 || activeTypes.has(t)}
+                  aria-pressed={activeTypes.has(t)}
                   onClick={() => toggleType(t)}
                 >
                   <span className="jg-chip__dot" aria-hidden="true" style={{ background: axisColorVarForType(t) }} />
@@ -278,18 +280,30 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
       showDepth={false}
       params={graphParams}
       onParamsChange={(next) => replaceSearchGraphParams(trimmed, next)}
-      onRecenter={(idPath) => pushGraphHash(exploreHash(idPath, { ...DEFAULT_GRAPH_PARAMS, layout: EXPLORE_DEFAULT_LAYOUT, selected: idPath }), "検索結果")}
-      onUseAsPathStart={(idPath) => navigate({ name: "path", from: idPath })}
+      onRecenter={(idPath) => openFromResults(idPath)}
+      onUseAsPathEnd={(end, idPath) => navigate(pathRouteWith(end, idPath))}
     />
   );
 }
 
+function openFromResults(idPath: string): void {
+  pushGraphHash(exploreOneHash(idPath), "検索結果");
+}
+
+/** 図の点を押したときと同じ所へ移る。一覧だけ別の画面へ行くと、図を見失う(裁定B143)。 */
 function HitList({ hits }: { readonly hits: readonly SearchHit[] }): JSX.Element {
   return (
     <ul className="jg-list">
       {hits.map((hit) => (
         <li key={hit.id_path}>
-          <a href={`#/entity/${hit.id_path}`}>
+          <a
+            href={exploreOneHash(hit.id_path)}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              openFromResults(hit.id_path);
+            }}
+          >
             {displayName(hit)}
             <small>
               {typeLabel(hit.type)}

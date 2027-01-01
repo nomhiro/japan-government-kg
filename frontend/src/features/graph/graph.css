@@ -122,10 +122,10 @@
   border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink);
   text-align: left; font-size: var(--fs-sm); cursor: pointer;
 }
-.jg-graph-inspector__rel-list button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.jg-graph-inspector__rel-list button:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .jg-graph-inspector__rel-count { color: var(--primary); font-weight: 600; white-space: nowrap; }
-.jg-graph-inspector__rel-list button:disabled { cursor: default; }
-.jg-graph-inspector__rel-list button:disabled .jg-graph-inspector__rel-count { color: var(--muted); }
+.jg-graph-inspector__rel-list button[aria-disabled="true"] { cursor: default; }
+.jg-graph-inspector__rel-list button[aria-disabled="true"] .jg-graph-inspector__rel-count { color: var(--muted); }
 .jg-graph-uri { overflow-wrap: anywhere; }
 
 /* --- 絞り込み ---------------------------------------------------------------- */

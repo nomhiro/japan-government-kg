@@ -12,6 +12,8 @@
 .jg-path-form::before { content: ""; position: absolute; left: 8px; bottom: 34px; height: 82px; border-left: 2px dotted var(--rule-strong); }
 
 .jg-path-result { margin-top: var(--sp-5); }
+.jg-path-result:focus { outline: none; }
+.jg-path-result > .jg-btn { margin-top: var(--sp-3); }
 
 .jg-path-chain { display: flex; flex-direction: column; }
 .jg-path-chain__item { display: flex; flex-direction: column; }

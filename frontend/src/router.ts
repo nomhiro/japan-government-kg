@@ -368,6 +368,11 @@ export function exploreHash(center: string | undefined, params: GraphParams): st
   return q ? `#/explore?${q}` : "#/explore";
 }
 
+/** 1件を中心にした探索の図。詳細のカードも開いておく。一覧や候補の行き先。 */
+export function exploreOneHash(idPath: string): string {
+  return exploreHash(idPath, { ...DEFAULT_GRAPH_PARAMS, layout: EXPLORE_DEFAULT_LAYOUT, selected: idPath });
+}
+
 export function replaceExploreParams(center: string, params: GraphParams): void {
   replaceHash(exploreHash(center, params));
 }

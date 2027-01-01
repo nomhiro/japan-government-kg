@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EntityRef, NeighborhoodResponse, SearchResponse } from "../../api/client";
 import searchFixture from "../../../../.superpowers/apisamples/search.json";
+import { exploreOneHash, graphFrom } from "../../router";
 import { SearchPage } from "./SearchPage";
 
 // 実APIの応答をそのままフィクスチャに使う(架空の政府データを作らない)。
@@ -151,7 +152,7 @@ describe("SearchPage(グラフ主体。裁定B109)", () => {
     expect(screen.getByText(/現実に関係がないことを意味しません/)).toBeTruthy();
   });
 
-  it("一覧を最初から読み、キーボードで詳細へ辿れる", async () => {
+  it("一覧を最初から読み、キーボードで、その記録を中心にした図へ移れる(裁定B143)", async () => {
     searchMock.mockResolvedValue(FIXTURE);
     mockNeighborhoods();
     render(<SearchPage q="年金" />);
@@ -170,11 +171,12 @@ describe("SearchPage(グラフ主体。裁定B109)", () => {
     const links = listLinks();
     expect(links).toHaveLength(FIXTURE.results.length);
     const first = links[0] as HTMLAnchorElement;
-    expect(first.getAttribute("href")).toBe(`#/entity/${FIXTURE.results[0]!.id_path}`);
+    expect(first.getAttribute("href")).toBe(exploreOneHash(FIXTURE.results[0]!.id_path));
     first.focus();
     expect(document.activeElement).toBe(first);
     await user.keyboard("{Enter}");
-    expect(window.location.hash).toBe(`#/entity/${FIXTURE.results[0]!.id_path}`);
+    expect(window.location.hash).toBe(exploreOneHash(FIXTURE.results[0]!.id_path));
+    expect(graphFrom()).toBe("検索結果");
   });
 
   it("深さの切り替えは出さない(合算グラフに深さという概念が無い)", async () => {
@@ -197,7 +199,12 @@ describe("SearchPage(グラフ主体。裁定B109)", () => {
 
     const lawCount = FIXTURE.results.filter((r) => r.type === "Law").length;
     const user = userEvent.setup();
+    // 絞っていないときは「すべて」だけが選ばれて見える。
+    const pressed = () => within(screen.getByRole("group", { name: "型で絞り込む" })).getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+    expect(pressed()).toEqual(["すべて"]);
     await user.click(screen.getByRole("button", { name: /^法令$/ }));
+    expect(pressed()).toEqual(["法令"]);
 
     await waitFor(() => expect(listLinks()).toHaveLength(lawCount));
     // 法令だけに絞ると府省は繋ぎ役として残らない(法令に辺が無いため)。

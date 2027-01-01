@@ -18,7 +18,7 @@ const FAQ_QUESTIONS = [
   "厚生労働省が所管する予算事業をいくつか教えて",
   "年金に関する法律にはどんな種類がある?",
   "デジタル庁が所管する予算事業を教えて",
-  "ある法人が支出先になっている予算事業を教えて",
+  "日本年金機構が支出先になっている予算事業を教えて",
 ] as const;
 
 const TOOL_CALL_EXPLANATION = "ナレッジグラフを道具で調べています。道具は最大6回呼ばれます。";
@@ -112,7 +112,7 @@ export function ChatPage(): JSX.Element {
           {srStatus}
         </div>
 
-        <div className="jg-chat-log" ref={logRef}>
+        <div className="jg-chat-log" ref={logRef} tabIndex={-1}>
           {turns.map((turn, i) => (
             <ChatTurnView key={i} turn={turn} />
           ))}
@@ -121,10 +121,10 @@ export function ChatPage(): JSX.Element {
 
         {turns.length === 0 ? (
           <div className="jg-chat-faq">
-            <span className="jg-eyebrow">よくある問い</span>
+            <span className="jg-eyebrow">よくある問い(押すと質問します)</span>
             <div className="jg-chat-faq__cards">
               {FAQ_QUESTIONS.map((q) => (
-                <button key={q} type="button" className="jg-chat-faq__card" onClick={() => setInput(q)}>
+                <button key={q} type="button" className="jg-chat-faq__card" onClick={() => { logRef.current?.focus(); void submit(q); }}>
                   {q}
                 </button>
               ))}

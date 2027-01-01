@@ -5,10 +5,11 @@
 import type { JSX } from "react";
 import type { EntityDetailResponse } from "../../api/client";
 import type { QueryState } from "../../api/useApiQuery";
-import { predicateLabel, typeLabel } from "../../labels";
+import { enumValueLabel, predicateLabel, typeLabel } from "../../labels";
 import { axisBgVarForType, axisColorVarForType } from "../../lib/ontology-view";
 import { Amount, SourceNote } from "../../components/ui";
 import { CloseButton } from "../map/MapParts";
+import type { PathEnd } from "../path/path-ends";
 import type { PlacedNode } from "./types";
 import { displayLabel } from "./graph-model";
 
@@ -31,7 +32,7 @@ function AttributeValueText({ predicate, value }: { predicate: string; value: st
     const n = Number(value);
     if (Number.isFinite(n)) return <Amount yen={n} />;
   }
-  return <>{value}</>;
+  return <>{enumValueLabel(predicate, value)}</>;
 }
 
 export interface InspectorProps {
@@ -43,12 +44,12 @@ export interface InspectorProps {
   readonly onExpandType: (typeKey: string) => void;
   readonly onRecenter: (idPath: string) => void;
   readonly onOpenDetail: (idPath: string) => void;
-  readonly onUseAsPathStart?: (idPath: string) => void;
+  readonly onUseAsPathEnd?: (end: PathEnd, idPath: string) => void;
   readonly onClose: () => void;
 }
 
 export function Inspector(props: InspectorProps): JSX.Element | null {
-  const { node, isCenter, detail, expandedTypes, onExpandType, onRecenter, onOpenDetail, onUseAsPathStart, onClose } = props;
+  const { node, isCenter, detail, expandedTypes, onExpandType, onRecenter, onOpenDetail, onUseAsPathEnd, onClose } = props;
 
   if (!node) {
     return null;
@@ -82,10 +83,11 @@ export function Inspector(props: InspectorProps): JSX.Element | null {
         <button type="button" className={`jg-btn${isCenter ? " jg-btn--primary" : ""}`} onClick={() => onOpenDetail(node.idPath)}>
           詳細ページを開く
         </button>
-        {onUseAsPathStart ? (
-          <button type="button" className="jg-btn" onClick={() => onUseAsPathStart(node.idPath)}>
-            経路の始点にする
-          </button>
+        {onUseAsPathEnd ? (
+          <>
+            <button type="button" className="jg-btn" onClick={() => onUseAsPathEnd("from", node.idPath)}>経路の始点にする</button>
+            <button type="button" className="jg-btn" onClick={() => onUseAsPathEnd("to", node.idPath)}>経路の終点にする</button>
+          </>
         ) : null}
       </div>
 
@@ -154,7 +156,8 @@ function InspectorDetail({
               const added = expandedTypes.has(typeKey);
               return (
                 <li key={typeKey}>
-                  <button type="button" disabled={added} onClick={() => onExpandType(typeKey)}>
+                  {/* 押したあと `disabled` にすると、キーボードの居場所が失われる。 */}
+                  <button type="button" aria-disabled={added} onClick={() => { if (!added) onExpandType(typeKey); }}>
                     <span>{typeLabel(typeKey)}</span>
                     <span className="jg-graph-inspector__rel-count">
                       {group.length}件{added ? "を図に追加済み" : "を図に足す"}

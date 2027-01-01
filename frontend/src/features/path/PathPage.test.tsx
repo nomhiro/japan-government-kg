@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EntityDetailResponse, PathResponse, SearchResponse } from "../../api/client";
 import { predicateLabel } from "../../labels";
+import { useRoute } from "../../app/useRoute";
 import { parseHash } from "../../router";
+import { pathRouteWith, rememberPathEnds } from "./path-ends";
 import { PathPage } from "./PathPage";
 
 vi.mock("../../api/client", async () => {
@@ -16,8 +18,15 @@ const searchMock = vi.mocked(search);
 const entityDetailMock = vi.mocked(entityDetail);
 const findPathMock = vi.mocked(findPath);
 
+/** 実際の画面と同じに、URLから両端を渡す。 */
+function Routed() {
+  const route = useRoute();
+  return route.name === "path" ? <PathPage from={route.from} to={route.to} /> : null;
+}
+
 afterEach(() => {
   cleanup();
+  rememberPathEnds({});
   searchMock.mockReset();
   entityDetailMock.mockReset();
   findPathMock.mockReset();
@@ -122,12 +131,13 @@ function basePathResponse(overrides: Partial<PathResponse>): PathResponse {
 }
 
 describe("PathPage", () => {
-  it("URLのfromを/entityから解決してカードで見せ、終点を検索して選び、探すと経路が横一列のチェーンで出る", async () => {
+  it("URLのfromを/entityから解決してカードで見せ、終点を検索して選ぶと、押さなくても経路が出る", async () => {
     entityDetailMock.mockResolvedValue(START_ENTITY);
     searchMock.mockResolvedValue(GOAL_HIT);
     findPathMock.mockResolvedValue(foundPathResponse());
 
-    render(<PathPage from="budget/2025/2841" />);
+    window.location.hash = "#/path?from=budget/2025/2841";
+    render(<Routed />);
 
     // 始点: id_pathの生文字列ではなく、型バッジ+表示名のカードで見える
     await waitFor(() => expect(entityDetailMock).toHaveBeenCalledWith("budget/2025/2841"));
@@ -145,10 +155,6 @@ describe("PathPage", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.getAllByText("企業年金連合会").length).toBeGreaterThan(0);
-
-    const submit = screen.getByRole("button", { name: "探す" }) as HTMLButtonElement;
-    expect(submit.disabled).toBe(false);
-    await user.click(submit);
 
     await waitFor(() =>
       expect(findPathMock).toHaveBeenCalledWith("budget/2025/2841", "org/1700150004794", expect.any(Object)),
@@ -169,6 +175,42 @@ describe("PathPage", () => {
     expect(screen.getByRole("link", { name: "企業年金連合会" }).getAttribute("href")).toBe(
       "#/entity/org/1700150004794",
     );
+  });
+
+  it("「変更」を押すと、その端が外れ、前の結果を消し、すぐ打てる(裁定B143)", async () => {
+    // 以前は、URLに残った値がそのまま出続け、押しても何も起きなかった。
+    entityDetailMock.mockImplementation(async (idPath: string) => ({ ...START_ENTITY, id_path: idPath, label: `記録${idPath}` }));
+    findPathMock.mockResolvedValue(basePathResponse({ exhaustive: true }));
+    window.location.hash = "#/path?from=a&to=b";
+    render(<Routed />);
+    await screen.findByText(/経路は存在しません/);
+
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "変更" })[1]!);
+    expect(parseHash(window.location.hash)).toEqual({ name: "path", from: "a", to: undefined });
+    expect(screen.queryByText("記録b")).toBeNull();
+    expect(screen.getByText("記録a")).toBeTruthy();
+    expect(screen.queryByText(/経路は存在しません/)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "終点" }));
+  });
+
+  it("探すのに失敗したら、そう伝え、もう一度探せる", async () => {
+    entityDetailMock.mockResolvedValue(START_ENTITY);
+    findPathMock.mockRejectedValueOnce(new Error("つながりません")).mockResolvedValue(basePathResponse({ exhaustive: true }));
+    render(<PathPage from="a" to="b" />);
+    await screen.findByText(/探索に失敗しました/);
+    await userEvent.setup().click(screen.getByRole("button", { name: "もう一度探す" }));
+    expect(await screen.findByText(/経路は存在しません/)).toBeTruthy();
+  });
+
+  it("図から片方ずつ選ぶと組になり、そろった後に選び直すと新しく始まる", () => {
+    expect(pathRouteWith("to", "b")).toEqual({ name: "path", to: "b", from: undefined });
+    rememberPathEnds({ from: "a" });
+    expect(pathRouteWith("to", "b")).toEqual({ name: "path", from: "a", to: "b" });
+    expect(pathRouteWith("from", "c")).toEqual({ name: "path", from: "c", to: undefined });
+    expect(pathRouteWith("to", "a")).toEqual({ name: "path", to: "a", from: undefined });
+    rememberPathEnds({ from: "a", to: "b" });
+    expect(pathRouteWith("from", "c")).toEqual({ name: "path", from: "c", to: undefined });
   });
 
   it("**核心**: found=false かつ exhaustive=true のときだけ「経路は存在しません」と表示する", async () => {

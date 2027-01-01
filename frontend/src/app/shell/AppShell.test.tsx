@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { navigate, type Route } from "../../router";
+import { exploreOneHash, graphFrom, navigate, type Route } from "../../router";
 import { AppShell } from "./AppShell";
 
 // オムニボックスは実APIを叩くので、この層のテストでは検索だけを差し替える。
@@ -126,7 +126,7 @@ describe("AppShell(共通シェル)", () => {
     const ministry = await waitFor(
       () => {
         const links = screen.getAllByRole("link", { name: /厚生労働省/ });
-        const hit = links.find((l) => l.getAttribute("href") === "#/entity/org/6000012070001");
+        const hit = links.find((l) => l.getAttribute("href") === exploreOneHash("org/6000012070001"));
         if (!hit) throw new Error("府省の候補がまだ出ていない");
         return hit;
       },
@@ -141,7 +141,7 @@ describe("AppShell(共通シェル)", () => {
     });
   });
 
-  it("候補を押すとそのエンティティへ遷移し、候補が閉じる", async () => {
+  it("候補を押すと、その記録を中心にした図へ移り、候補が閉じる(裁定B143)", async () => {
     const user = userEvent.setup();
     render(
       <AppShell route={{ name: "chat" }}>
@@ -152,14 +152,15 @@ describe("AppShell(共通シェル)", () => {
     const hit = await waitFor(
       () => {
         const links = screen.getAllByRole("link", { name: /厚生労働省/ });
-        const found = links.find((l) => l.getAttribute("href") === "#/entity/org/6000012070001");
+        const found = links.find((l) => l.getAttribute("href") === exploreOneHash("org/6000012070001"));
         if (!found) throw new Error("府省の候補がまだ出ていない");
         return found;
       },
       { timeout: 2000 },
     );
     await user.click(hit);
-    expect(window.location.hash).toBe("#/entity/org/6000012070001");
+    expect(window.location.hash).toBe(exploreOneHash("org/6000012070001"));
+    expect(graphFrom()).toBe("前の画面");
     // 候補のパネルが閉じる(候補の項目が1つも残らない)。
     expect(document.querySelectorAll("[data-omni-item]").length).toBe(0);
   });
@@ -199,6 +200,19 @@ describe("AppShell(共通シェル)", () => {
     );
     await user.click(screen.getByRole("link", { name: "データとAPI" }));
     expect(window.location.hash).toBe("#/data");
+  });
+});
+
+describe("もういる場所の項目", () => {
+  it("押すと、画面が変わらなくてもメニューを閉じる", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/chat";
+    render(<AppShell route={{ name: "chat" }}><p /></AppShell>);
+    const toggle = screen.getByRole("button", { name: "メニュー" });
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await user.click(screen.getByRole("link", { name: "聞く" }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 });
 

@@ -32,7 +32,7 @@ import { GraphTable } from "./GraphTable";
 import { AxisChips, GraphDock } from "./GraphToolbar";
 import { GraphFilters } from "./GraphFilters";
 import { cameraAt, cameraToFit, cameraToFitWidth, isInOpenArea, viewBoxOf, zoomBucket, type Size } from "../map/camera";
-import { mapInsets, useStacked, WIDE_MIN } from "../map/insets";
+import { mapInsets, useStacked, WIDE_MIN, zoomButtonsBox } from "../map/insets";
 import { labelAnchor, placeLabels, shortenDistinct, type LabelRequest, type LabelSide } from "../map/labels";
 import { CloseButton, Icon, MapCard, ZoomControls } from "../map/MapParts";
 import { useMapCamera } from "../map/useMapCamera";
@@ -58,6 +58,8 @@ import type { GraphLayoutResult, GraphViewProps, PlacedNode } from "./types";
 const LABEL_MAX_CHARS = 12;
 /** 点の名前の最大文字数。全文は選んだときのカードと title が持つ。 */
 const DOT_LABEL_MAX_CHARS = 16;
+/** 狭い画面では、長い名前は端からはみ出すか、隣を隠す。 */
+const DOT_LABEL_MAX_CHARS_NARROW = 9;
 const DOT_LABEL_SIZE = 12;
 const HUB_LABEL_SIZE = 14;
 /** この本数以上つながる点を「拠点」として、名前を大きく先に置く。 */
@@ -109,7 +111,7 @@ function isKeyboardFocus(el: Element): boolean {
 }
 
 export function GraphView(props: GraphViewProps): JSX.Element {
-  const { center, waiting, params, onParamsChange, onRecenter, onUseAsPathStart, supplied, showDepth = true, frame = "inline", panel, back } = props;
+  const { center, waiting, params, onParamsChange, onRecenter, onUseAsPathEnd, supplied, showDepth = true, frame = "inline", panel, back } = props;
 
   // --- 展開・折り畳みの状態(このコンポーネントだけが持つ。URLには載せない) ---
   // 中心ごとに持つ。点を1つ見て戻るたびに、足した物を足し直させない。
@@ -301,6 +303,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   resetCameraRef.current = map.reset;
   const insets = mapInsets(size, frame, hasCard, stacked);
   const viewBox = viewBoxOf(camera, size);
+  const narrow = size.w < WIDE_MIN && frame === "full";
   const bucket = zoomBucket(camera.k);
 
   // 図が入れ替わったら、**押した点を画面の同じ場所に置いたまま**新しい図を描き、
@@ -360,7 +363,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
   const labelRequests: readonly LabelRequest[] = useMemo(() => {
     if (!isDots) return [];
     const scale = bucket * dotScale(bucket);
-    const names = shortenDistinct(layoutResult.nodes.map(displayLabel), DOT_LABEL_MAX_CHARS);
+    const names = shortenDistinct(layoutResult.nodes.map(displayLabel), narrow ? DOT_LABEL_MAX_CHARS_NARROW : DOT_LABEL_MAX_CHARS);
     return layoutResult.nodes.map((n, i) => {
       const cx = n.x + n.w / 2;
       const cy = n.y + n.h / 2;
@@ -388,9 +391,24 @@ export function GraphView(props: GraphViewProps): JSX.Element {
         sides,
       };
     });
-  }, [isDots, layoutResult.nodes, adjacency, nodeById, emphasizedIds, model?.centerId, supplied, bucket]);
+  }, [isDots, layoutResult.nodes, adjacency, nodeById, emphasizedIds, model?.centerId, supplied, bucket, narrow]);
   const labelById = useMemo(() => new Map(labelRequests.map((r) => [r.id, r])), [labelRequests]);
-  const placedLabels = useMemo(() => placeLabels(labelRequests, labelRequests, bucket), [labelRequests, bucket]);
+  // 全体が見える倍率では、画面の端で切れる名前を置かない。拡大したら端は
+  // 動かせるので、どこにでも置く。
+  const visible = useMemo(() => {
+    const whole = home(size);
+    if (bucket !== zoomBucket(whole.k)) return undefined;
+    const view = viewBoxOf(whole, size);
+    const covered = narrow && !stacked ? zoomButtonsBox(size, hasPanel) : undefined;
+    return {
+      // 端までの距離は、刻みに丸めた倍率では1割近くずれる。
+      k: whole.k,
+      left: view.x,
+      right: view.x + view.w,
+      covered: covered && { x: view.x + covered.x / whole.k, y: view.y + covered.y / whole.k, w: covered.w / whole.k, h: covered.h / whole.k },
+    };
+  }, [home, size, bucket, narrow, stacked, hasPanel]);
+  const placedLabels = useMemo(() => placeLabels(labelRequests, labelRequests, visible?.k ?? bucket, visible), [labelRequests, bucket, visible]);
   const hiddenLabelCount = labelRequests.length - placedLabels.size;
 
   // --- 状態行(グラフ自身から数える。裁定B93) ---------------------------------
@@ -742,7 +760,7 @@ export function GraphView(props: GraphViewProps): JSX.Element {
       onExpandType={handleExpandType}
       onRecenter={recenter}
       onOpenDetail={handleOpenDetail}
-      onUseAsPathStart={onUseAsPathStart}
+      onUseAsPathEnd={onUseAsPathEnd}
       onClose={() => setSelected(undefined)}
     />
   ) : null;

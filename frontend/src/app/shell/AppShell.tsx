@@ -132,6 +132,8 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
                   aria-current={active ? "page" : undefined}
                   onClick={(e) => {
                     e.preventDefault();
+                    // もうその場所にいると、画面は変わらず、下の effect も動かない。
+                    setNavOpen(false);
                     navigate(item.route);
                   }}
                 >

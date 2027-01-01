@@ -10,7 +10,7 @@ import { ApiError, search, type SearchHit } from "../../api/client";
 import { SEARCH_LIMIT } from "../../api/limits";
 import { useApiQuery, useDebounced } from "../../api/useApiQuery";
 import { TypeBadge } from "../../components/ui";
-import { navigate, routeToHash } from "../../router";
+import { exploreOneHash, navigate, pushGraphHash } from "../../router";
 import { displayName } from "../../lib/display-name";
 
 const DEBOUNCE_MS = 250;
@@ -184,12 +184,13 @@ export function Omnibox({ query = "" }: { readonly query?: string }): JSX.Elemen
                     key={hit.id_path}
                     data-omni-item
                     className="jg-omnibox__item"
-                    href={routeToHash({ name: "entity", idPath: hit.id_path })}
+                    href={exploreOneHash(hit.id_path)}
                     onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                       e.preventDefault();
                       close();
-                      setText("");
-                      navigate({ name: "entity", idPath: hit.id_path });
+                      setText(query);
+                      pushGraphHash(exploreOneHash(hit.id_path), "前の画面");
                     }}
                   >
                     <TypeBadge type={hit.type} size="sm" />
