@@ -2,7 +2,7 @@
 // 「描画された」は「動く」ではない(裁定B93)。ここでは押せるものを実際に
 // 押した結果をTesting Libraryで見る——実データのサンプル(厚労省近傍26/25)を
 // fetchのモック経由で流し、DOMの状態変化(クラス・件数・要素の出現)を確かめる。
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -574,7 +574,7 @@ describe("中心を移す間の図(裁定B142)", () => {
     expect(screen.getByText(/^記録\d+件・つながり/).textContent).toBe(notice);
     expect(document.querySelector(".jg-graph-svg")).toBe(svg);
 
-    // 図が動いて、消える点がポインタの下に来る。その点は「離れた」と言わずに消える。
+    // 消える点を指したままにする。その点は「離れた」と言わずに消える。
     fireEvent.mouseEnter(screen.getByRole("button", { name: "府省: 次の図に無い府省" }));
     expect(document.querySelectorAll(".is-dim").length).toBeGreaterThan(0);
     await vi.waitFor(() => expect(arrive).toBeTruthy());
@@ -594,8 +594,97 @@ describe("中心を移す間の図(裁定B142)", () => {
     const slidIn = screen.getByRole("button", { name: "府省: 次の図に無い府省" });
     fireEvent.mouseEnter(slidIn, at);
     expect(slidIn.getAttribute("class")).not.toContain("is-hovered");
+    fireEvent.mouseMove(slidIn, at);
+    expect(slidIn.getAttribute("class")).not.toContain("is-hovered");
     fireEvent.mouseMove(slidIn, { clientX: 301, clientY: 200 });
     expect(slidIn.getAttribute("class")).toContain("is-hovered");
+  });
+
+  it("待つ間にポインタが少し動いても、止まったあとに下へ来た点は、指したことにしない", async () => {
+    const { rerender } = render(view(CENTER));
+    const project = await screen.findByRole("button", { name: /^予算事業: 出産費用情報提供推進等経費/ });
+    fireEvent.click(project, { clientX: 300, clientY: 200, detail: 1 });
+    rerender(view(NEXT.center, NEXT.center.id_path));
+    fireEvent.mouseMove(project, { clientX: 301, clientY: 200 });
+    await vi.waitFor(() => expect(arrive).toBeTruthy());
+    arrive!();
+    await vi.waitFor(() => expect(document.querySelectorAll(".jg-graph-node")).toHaveLength(NEXT.nodes.length));
+    fireEvent.mouseEnter(document.querySelectorAll(".jg-graph-node")[3]!, { clientX: 301, clientY: 200 });
+    expect(document.querySelectorAll(".is-hovered, .is-dim")).toHaveLength(0);
+  });
+
+  it("次の図を待つ間に別の点を押したら、戻る先の名前は、待っていた中心になる", async () => {
+    const onRecenter = vi.fn();
+    const at = (center: EntityRef) => <GraphView center={center} params={{ ...DEFAULT_GRAPH_PARAMS, layout: "organic" }} onParamsChange={() => {}} onRecenter={onRecenter} />;
+    const { rerender } = render(at(CENTER));
+    await screen.findByRole("button", { name: "府省: 厚生労働省" });
+    rerender(at(NEXT.center));
+    fireEvent.click(screen.getByRole("button", { name: /^予算事業: 出産費用情報提供推進等経費/ }));
+    expect(onRecenter.mock.calls[0]?.[1]).toContain(NEXT.center.label);
+  });
+
+  it("「図に足す」で足した点は、別の点を見て戻っても残る", async () => {
+    const { rerender } = render(view(CENTER, CENTER.id_path));
+    fireEvent.click((await screen.findAllByRole("button", { name: /図に足す/ }))[0]!);
+    const count = () => document.querySelectorAll(".jg-graph-node").length;
+    const added = count();
+    expect(added).toBeGreaterThan(FIRST.nodes.length);
+    rerender(view(NEXT.center, NEXT.center.id_path));
+    await vi.waitFor(() => expect(arrive).toBeTruthy());
+    arrive!();
+    await vi.waitFor(() => expect(count()).toBe(NEXT.nodes.length));
+    rerender(view(CENTER, CENTER.id_path));
+    await vi.waitFor(() => expect(count()).toBe(added));
+  });
+
+  it("ダブルクリックの2回目が背景や線に当たっても、開いた詳細を閉じない", async () => {
+    const onParamsChange = vi.fn();
+    render(<GraphView center={CENTER} params={{ ...DEFAULT_GRAPH_PARAMS, selected: CENTER.id_path }} onParamsChange={onParamsChange} onRecenter={() => {}} />);
+    await screen.findByRole("button", { name: "府省: 厚生労働省" });
+    fireEvent.click(document.querySelector(".jg-graph-svg-bg")!, { detail: 2 });
+    fireEvent.click(document.querySelector(".jg-graph-edge")!, { detail: 2 });
+    expect(onParamsChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("complementary", { name: "関係の出典" })).toBeNull();
+    fireEvent.click(document.querySelector(".jg-graph-svg-bg")!, { detail: 1 });
+    expect(onParamsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("中心以外の点を選んだまま深さを変えても、その点が見える所へ寄る", async () => {
+    // 器(1000x600)に収まらない、縦に長い配置のいちばん下の点で確かめる。
+    const at = (depth: number, selected?: string) => <GraphView center={CENTER} params={{ ...DEFAULT_GRAPH_PARAMS, layout: "graph", depth, selected }} onParamsChange={() => {}} onRecenter={() => {}} />;
+    const place = (g: Element) => /translate\(([-\d.]+)[, ]+([-\d.]+)\)/.exec(g.getAttribute("transform") ?? "")!.slice(1).map(Number) as [number, number];
+    const first = render(at(1));
+    await screen.findByRole("button", { name: "府省: 厚生労働省" });
+    const lowest = [...document.querySelectorAll(".jg-graph-node:not(.jg-graph-node--more)")].sort((a, b) => place(b)[1] - place(a)[1])[0]!;
+    const name = lowest.getAttribute("aria-label")!;
+    const target = FIRST.nodes.find((n) => n.label !== null && name.includes(n.label))!;
+    first.unmount();
+
+    const { rerender } = render(at(1, target.id_path));
+    await vi.waitFor(() => expect(document.querySelector(".jg-graph-node.is-selected")).toBeTruthy());
+    const calls = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes("/neighborhood/")).length;
+    const asked = calls();
+    rerender(at(2, target.id_path));
+    await vi.waitFor(() => expect(calls()).toBeGreaterThan(asked));
+    await vi.waitFor(() => expect(screen.queryByText(/つながりを取得中/)).toBeNull());
+    const y = place(document.querySelector(".jg-graph-node.is-selected")!)[1];
+    const box = parseViewBox(document.querySelector<SVGSVGElement>(".jg-graph-svg")!);
+    expect(y).toBeGreaterThan(box.y);
+    expect(y).toBeLessThan(box.y + box.h);
+  });
+
+  it("「戻る」が消えたら、押した人のフォーカスを図へ移す", async () => {
+    const at = (center: EntityRef, back?: { label: string; onBack: () => void }) => <GraphView center={center} params={DEFAULT_GRAPH_PARAMS} onParamsChange={() => {}} onRecenter={() => {}} back={back} />;
+    const { rerender } = render(at(CENTER, { label: "厚生労働省", onBack: () => {} }));
+    await screen.findByRole("button", { name: "府省: 厚生労働省" });
+    act(() => screen.getByRole("button", { name: /に戻る$/ }).focus());
+    // 戻る先がいまの図に無いので、図も一度消える。
+    rerender(at({ ...other, id_path: "org/absent" }));
+    expect(document.querySelector(".jg-graph-svg")).toBeNull();
+    await vi.waitFor(() => expect(arrive).toBeTruthy());
+    arrive!();
+    await vi.waitFor(() => expect(document.querySelector(".jg-graph-svg")).toBeTruthy());
+    expect(document.activeElement).toBe(document.querySelector(".jg-graph-svg"));
   });
 
   it("いまの図に無い対象へ移るときは、前の対象の図を残さない", async () => {

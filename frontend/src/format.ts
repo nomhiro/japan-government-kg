@@ -88,7 +88,7 @@ export function neighborhoodStatusText(s: NeighborhoodStatus): string {
     (s.nodesTruncated ? "（記録の数の上限で、一部を省いています）" : "") +
     (s.edgesTruncated ? "（つながりの数の上限で、一部を省いています）" : "") +
     (s.fanoutTruncatedCount > 0
-      ? `。${s.fanoutTruncatedCount}件は、つながりが多いため一部だけを出しています。選ぶと続きを足せます。`
+      ? `。${s.fanoutTruncatedCount}件は、つながりが多いため一部だけを出しています。押すと、その記録を中心にして続きを見られます。`
       : "")
   );
 }

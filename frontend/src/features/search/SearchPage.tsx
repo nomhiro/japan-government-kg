@@ -32,7 +32,9 @@ import {
   navigate,
   parseGraphParams,
   pushGraphHash,
+  readFromHistory,
   replaceSearchGraphParams,
+  saveInHistory,
   SEARCH_DEFAULT_LAYOUT,
 } from "../../router";
 import { buildSearchGraph } from "./search-graph";
@@ -79,15 +81,28 @@ function typesPresentIn(hits: readonly SearchHit[]): string[] {
   return ordered;
 }
 
+interface SearchView {
+  readonly limit: number;
+  readonly types: readonly string[];
+}
+
+/**
+ * 点を押すと探索の画面へ移り、この画面は外れる(裁定B142)。「検索結果に戻る」で
+ * 離れる前と同じ図に戻れるように、件数と型の絞り込みを履歴の項目に残しておく。
+ */
+function savedView(q: string): SearchView {
+  const saved = readFromHistory("search") as (SearchView & { readonly q: string }) | undefined;
+  return saved?.q === q ? saved : { limit: SEARCH_LIMIT.default, types: [] };
+}
+
 export function SearchPage({ q }: { q: string }): JSX.Element {
   // ハッシュの変化(グラフの並べ方・軸の絞り込み・選択)を購読するために呼ぶ。
   useRoute();
 
-  const [limit, setLimit] = useState<number>(SEARCH_LIMIT.default);
-  const [activeTypes, setActiveTypes] = useState<ReadonlySet<string>>(new Set());
-  const [retry, setRetry] = useState(0);
-
   const trimmed = q.trim();
+  const [limit, setLimit] = useState<number>(() => savedView(trimmed).limit);
+  const [activeTypes, setActiveTypes] = useState<ReadonlySet<string>>(() => new Set(savedView(trimmed).types));
+  const [retry, setRetry] = useState(0);
   // **既定は「点と線」配置**(裁定B114)。型で列を決めるレーン図は1つの事業の
   // 資金の流れには正しいが、検索結果のような集合では列の中の並びが辺と
   // 無関係なので辺が最大限に交差する。`lay=` が明示されていればそれに従う。
@@ -95,9 +110,16 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
 
   // 検索語が変わったら、前の検索語に対する絞り込み・「もっと表示」状態を持ち越さない。
   useEffect(() => {
-    setLimit(SEARCH_LIMIT.default);
-    setActiveTypes(new Set());
+    const view = savedView(trimmed);
+    setLimit(view.limit);
+    setActiveTypes(new Set(view.types));
   }, [trimmed]);
+
+  function changeView(nextLimit: number, nextTypes: ReadonlySet<string>): void {
+    setLimit(nextLimit);
+    setActiveTypes(nextTypes);
+    saveInHistory("search", { q: trimmed, limit: nextLimit, types: [...nextTypes] });
+  }
 
   const key = trimmed ? `${trimmed}::${limit}` : null;
   const state = useApiQuery(key, () => search(trimmed, limit));
@@ -143,12 +165,10 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
   }, [graph, neighborhoods]);
 
   function toggleType(t: string): void {
-    setActiveTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(t)) next.delete(t);
-      else next.add(t);
-      return next;
-    });
+    const next = new Set(activeTypes);
+    if (next.has(t)) next.delete(t);
+    else next.add(t);
+    changeView(limit, next);
   }
 
   const unavailable = apiUnavailableReason();
@@ -209,7 +229,7 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
 
           <Truncation truncated={data.truncated} limit={data.limit} what="検索結果">
             {limit < SEARCH_LIMIT.max ? (
-              <button type="button" className="jg-btn jg-btn--sm" onClick={() => setLimit(SEARCH_LIMIT.max)}>
+              <button type="button" className="jg-btn jg-btn--sm" onClick={() => changeView(SEARCH_LIMIT.max, activeTypes)}>
                 もっと表示(最大{SEARCH_LIMIT.max}件まで)
               </button>
             ) : null}

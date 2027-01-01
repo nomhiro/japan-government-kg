@@ -126,8 +126,19 @@ export function routeToHash(route: Route): string {
   }
 }
 
+let navigations = 0;
+
 export function navigate(route: Route): void {
+  navigations += 1;
   location.hash = routeToHash(route);
+}
+
+/**
+ * 画面を移る操作をした回数。ハッシュだけを見ると、同じ対象のページへの
+ * 明示的な移動と、図の状態の差し替えを区別できない。
+ */
+export function navigationCount(): number {
+  return navigations;
 }
 
 // ---------------------------------------------------------------------------
@@ -225,9 +236,18 @@ export function pushGraphHash(next: string, from: string): void {
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
+/** URLに載せるほどではないが、「戻る」で戻ったときに元に戻したい状態。 */
+export function saveInHistory(key: string, value: unknown): void {
+  history.replaceState({ ...(history.state as object | null), [key]: value }, "");
+}
+
+export function readFromHistory(key: string): unknown {
+  return (history.state as Record<string, unknown> | null)?.[key];
+}
+
 /** いまの図へ来る前の図の名前。点を押して来たのでなければ無い。 */
 export function graphFrom(): string | undefined {
-  const from = (history.state as { graphFrom?: unknown } | null)?.graphFrom;
+  const from = readFromHistory("graphFrom");
   return typeof from === "string" ? from : undefined;
 }
 

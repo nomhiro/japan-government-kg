@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Route } from "../../router";
+import { navigate, type Route } from "../../router";
 import { AppShell } from "./AppShell";
 
 // オムニボックスは実APIを叩くので、この層のテストでは検索だけを差し替える。
@@ -242,6 +242,19 @@ describe("本文の先頭へ戻す動き", () => {
     expect(scrollTo).not.toHaveBeenCalled();
     rerender(shell({ name: "entity", idPath: "org/2" }));
     expect(scrollTo).toHaveBeenCalledTimes(1);
+    // 同じ対象のページへでも、利用者が移る操作をしたなら先頭へ戻す。
+    navigate({ name: "entity", idPath: "org/2" });
+    rerender(shell({ name: "entity", idPath: "org/2" }));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
+  });
+
+  it("地図の状態だけが違う同じ画面へ移っても、開いたメニューを閉じる", async () => {
+    const { rerender } = render(<AppShell route={{ name: "top" }}>本文</AppShell>);
+    const toggle = screen.getByRole("button", { name: "メニュー" });
+    await userEvent.setup().click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    rerender(<AppShell route={{ name: "top" }}>本文</AppShell>);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 });

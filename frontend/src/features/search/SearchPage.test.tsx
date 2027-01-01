@@ -92,6 +92,7 @@ afterEach(() => {
   searchMock.mockReset();
   nbhdMock.mockReset();
   window.location.hash = "";
+  history.replaceState(null, "");
 });
 
 /** 折り畳んだ一覧の中のリンクだけを数える(グラフや孤立節のリンクと混ぜない)。 */
@@ -256,6 +257,30 @@ describe("SearchPage(グラフ主体。裁定B109)", () => {
 
     await waitFor(() => expect(searchMock).toHaveBeenCalledWith("年金", 100));
     await waitFor(() => expect(screen.queryByRole("button", { name: /もっと表示/ })).toBeNull());
+  });
+
+  it("点を押して離れても、戻ると件数と型の絞り込みが元のまま(裁定B142)", async () => {
+    searchMock.mockImplementation(async (_q, limit) => ({ ...FIXTURE, limit: limit ?? 20, truncated: limit !== 100 }));
+    mockNeighborhoods();
+    history.replaceState(null, "", "#/search?q=年金");
+    const user = userEvent.setup();
+    const { unmount } = render(<SearchPage q="年金" />);
+    await user.click(await screen.findByRole("button", { name: /もっと表示/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /もっと表示/ })).toBeNull());
+    await user.click(screen.getByRole("button", { name: /^法令$/ }));
+    const before = listLinks().map((a) => a.textContent);
+    expect(before.length).toBeLessThan(FIXTURE.results.length);
+
+    unmount();
+    searchMock.mockClear();
+    render(<SearchPage q="年金" />);
+    await waitFor(() => expect(listLinks().map((a) => a.textContent)).toEqual(before));
+    expect(searchMock.mock.calls.every(([, limit]) => limit === 100)).toBe(true);
+    cleanup();
+    // 別の言葉には持ち越さない。
+    searchMock.mockClear();
+    render(<SearchPage q="道路" />);
+    await waitFor(() => expect(searchMock).toHaveBeenCalledWith("道路", 20));
   });
 
   it("図が後から届いても、横の一覧を作り直さない(読んでいた位置と押そうとしたボタンを保つ。裁定B136)", async () => {
