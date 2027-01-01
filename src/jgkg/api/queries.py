@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -248,20 +250,88 @@ def _id_path(base_uri: str, iri: str) -> str:
 # =============================================================================
 
 
+#: 略し方(「厚労省」)や書きかけの名前(「厚生労働」)で見つける型。**法人には広げない**
+#: ——名前が数万件あり、字が順に現れるだけの無関係な名前に当たる。
+_GOVERNMENT_TYPES: tuple[str, ...] = (
+    "org:Ministry",
+    "org:GovernmentOrgan",
+    "org:AbolishedGovernmentOrgan",
+)
+
+#: 略した名前として扱う長さと字。1字では絞れず、長いものは略した名前ではない。
+_ABBREVIATION = re.compile(r"[\u3041-\u30ff\u3400-\u9fff]{2,6}")
+
+
+def _spellings(text: str) -> tuple[str, ...]:
+    """同じ語の書き方(入力のまま・半角・全角)。小文字にそろえて返す。
+
+    法人番号公表サイトの名前は英数字が全角(「NTTデータ」は無く、全角の
+    「ＮＴＴデータ」がある)。SPARQLには全角と半角をそろえる関数が無いので、
+    探す語のほうを両方の書き方にする。KGの名前は書き換えない。
+    """
+    half = unicodedata.normalize("NFKC", text)
+    full = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in half)
+    return tuple(dict.fromkeys(t.lower() for t in (text, half, full)))
+
+
+#: 大文字と小文字をそろえた名前。**`BIND`で変数に置かない** —— 絞る前の全件に
+#: 変数を足すことになり、本番のCPUの割り当てで検索が約2割遅くなった(裁定B143)。
+_NAME = "LCASE(STR(?label))"
+
+
+def _government_name_condition(q: str) -> str:
+    """府省・国の機関の名前の書き出しか、その略し方に合うか(裁定B143)。
+
+    **略称の対応表を持たない。** 「最初の字が同じで、残りの字が同じ順に現れる」
+    だけを見る(厚労省 → **厚**生**労**働**省**)。名称を推測で補わずに済み、
+    府省が増えても直す所が無い。
+    """
+    parts = [f"STRSTARTS({_NAME}, {sparql_string_literal(v)})" for v in _spellings(q)]
+    half = unicodedata.normalize("NFKC", q)
+    if _ABBREVIATION.fullmatch(half):
+        parts.append(f"REGEX({_NAME}, {sparql_string_literal('^' + '.*'.join(half))})")
+    return f"(?type IN ({', '.join(_GOVERNMENT_TYPES)}) && ({' || '.join(parts)}))"
+
+
 def _build_search_query(base_uri: str, q: str, fetch_limit: int) -> str:
+    """名前が一致する実体を、順位を付けて`fetch_limit`件まで返す(裁定B143)。
+
+    順位は、0=名前そのもの、1=府省・国の機関の名前の書き出しか略し方、2=ほか。
+    **同じ順位の中は名前の順のまま**にする。短い順や前方一致の順にすると、
+    「医療」のような広い語の先頭100件が法人で埋まり、トップの地図から
+    事業と法令が消える(2026-12-31の版で測った)。
+
+    要約の材料(`OPTIONAL`)も、切る前に全部引く。起動時の温めが、この形を
+    頼りに同じ領域を読む(裁定B67)。
+    """
     values = " ".join(_SEARCHABLE_TYPES)
+    words = q.split()
+    if words:
+        contains = " && ".join(
+            "(" + " || ".join(f"CONTAINS({_NAME}, {sparql_string_literal(v)})" for v in _spellings(w)) + ")"
+            for w in words
+        )
+        whole = " ".join(words)
+        government = _government_name_condition(whole)
+        names = ", ".join(sparql_string_literal(v) for v in _spellings(whole))
+        filter_clause = f"FILTER(({contains}) || {government})"
+        rank = f"IF({_NAME} IN ({names}), 0, IF({government}, 1, 2))"
+    else:
+        # 空の語は、温めが全部の名前に触れるために使う(`warmup.py`)。
+        filter_clause, rank = "", "2"
     return _prefixes(base_uri) + f"""
 SELECT ?entity ?type ?label ?lawNum ?prefectureName ?cityName ?fiscalYear ?ministryName WHERE {{
   VALUES ?type {{ {values} }}
   ?entity a ?type ; skos:prefLabel ?label .
-  FILTER(CONTAINS(LCASE(STR(?label)), LCASE({sparql_string_literal(q)})))
+  {filter_clause}
+  BIND({rank} AS ?rank)
   OPTIONAL {{ ?entity law:lawNum ?lawNum }}
   OPTIONAL {{ ?entity org:prefectureName ?prefectureName }}
   OPTIONAL {{ ?entity org:cityName ?cityName }}
   OPTIONAL {{ ?entity budget:fiscalYear ?fiscalYear }}
   OPTIONAL {{ ?entity budget:ministry/skos:prefLabel ?ministryName }}
 }}
-ORDER BY ?label DESC(?fiscalYear) ?entity
+ORDER BY ?rank ?label DESC(?fiscalYear) ?entity
 LIMIT {fetch_limit}
 """
 
@@ -321,11 +391,14 @@ def search_entities(client: KGClient, base_uri: str, q: str, limit: int) -> Sear
     truncatedの判定を見誤る可能性がある(気になる点に記載)。
 
     **規模の限界(記録のみ。直さない——今回の範囲外)**: `_build_search_query`
-    は`ORDER BY ?label ?entity`を持つため、LIMITの前に`_SEARCHABLE_TYPES`
+    は`ORDER BY ?rank ?label ?entity`を持つため、LIMITの前に`_SEARCHABLE_TYPES`
     全体の`skos:prefLabel`を全走査する(裁定B60。`warmup.py`が温める領域も
     ここから導出する理由)。全文索引(Jena text/Lucene)を持たない現状の設計
     では、この1リクエストあたりの走査コストはKGの規模に対して線形に増える。
     """
+    if q and not q.strip():
+        # 空白だけでは探せない。全部の名前に一致したことにしない。
+        return SearchResponse(query=q, results=[], limit=limit, truncated=False)
     fetch_limit = 2 * (limit + 1)
     rows = client.query(_build_search_query(base_uri, q, fetch_limit))
 

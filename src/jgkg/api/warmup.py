@@ -23,7 +23,7 @@
 温めたはずの領域と検索が実際に触る領域が違っていたことの直接的な証拠。
 
 **語の選び方は温める被覆に影響しない(裁定B60)**: `_build_search_query`
-(`queries.py`)は`ORDER BY ?label ?entity`を持つため、LIMITの前に
+(`queries.py`)は`ORDER BY ?rank ?label ?entity`を持つため、LIMITの前に
 FILTER済み解集合の計算が強制され、どの検索語であってもラベル領域
 (`_SEARCHABLE_TYPES`全体の`skos:prefLabel`)が全走査される。**ただし
 この前提は将来変わりうる**: `ORDER BY`を外すか、全文索引(Jena text/
@@ -60,9 +60,8 @@ from jgkg.api.queries import search_entities
 
 logger = logging.getLogger(__name__)
 
-#: 温めに使う検索語。**空文字列を選んだ理由**: `queries._build_search_query`の
-#: `FILTER(CONTAINS(...))`は空文字列に対して常に真になる(SPARQLの
-#: `CONTAINS(x, "")`はどんな`x`に対しても真)ため、実データに特定の語
+#: 温めに使う検索語。**空文字列を選んだ理由**: `queries._build_search_query`は
+#: 空文字列では名前で絞らず、全部の名前を並べるため、実データに特定の語
 #: (例:「厚生」)が存在するという仮定を置かずに済む。**この選択は被覆に
 #: 影響しない**(上のモジュールdocstring・裁定B60参照): `ORDER BY`が
 #: LIMIT前の全件評価を強制するため、どの語を選んでもラベル領域は同じだけ
