@@ -30,17 +30,19 @@ vi.mock("../graph/GraphView", () => ({
   GraphView: (props: {
     center: { id_path: string };
     onParamsChange: (p: { depth: number; layout: "lanes" | "graph"; axes: string[] }) => void;
-    onRecenter: (idPath: string) => void;
+    onRecenter: (idPath: string, from: string) => void;
+    back?: { label: string; onBack: () => void };
     onUseAsPathStart?: (idPath: string) => void;
   }) => (
     <div data-testid="graph-view-mock">
       <span data-testid="graph-view-center">{props.center.id_path}</span>
-      <button type="button" onClick={() => props.onRecenter("budget/2025/1735")}>
+      <button type="button" onClick={() => props.onRecenter("budget/2025/1735", "厚生労働省")}>
         [モック]グラフでノードをクリック(中心を移す)
       </button>
       <button type="button" onClick={() => props.onUseAsPathStart?.("budget/2025/1735")}>
         [モック]グラフから経路の始点にする
       </button>
+      {props.back ? <button type="button" onClick={props.back.onBack}>{props.back.label}に戻る</button> : null}
       <button
         type="button"
         onClick={() => props.onParamsChange({ depth: 2, layout: "graph", axes: [] })}
@@ -193,7 +195,21 @@ describe("EntityPage(府省: 厚生労働省。実データ)", () => {
     await renderMinistry();
     expect(screen.getByTestId("graph-view-center").textContent).toBe("org/6000012070001");
     fireEvent.click(screen.getByRole("button", { name: /グラフでノードをクリック/ }));
-    expect(window.location.hash).toBe("#/entity/budget/2025/1735");
+    // 図の中だけが移る。読んでいるページの対象は変わらない(裁定B142)。
+    expect(window.location.hash).toBe("#/entity/org/6000012070001?at=budget%2F2025%2F1735&sel=budget%2F2025%2F1735");
+    expect(screen.getByTestId("graph-view-center").textContent).toBe("budget/2025/1735");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("厚生労働省");
+    expect(screen.getByRole("button", { name: "厚生労働省に戻る" })).toBeTruthy();
+  });
+
+  it("中心を移したURLを直接開いても、このページの対象の図へ戻れる", async () => {
+    history.replaceState(null, "", "#/entity/org/6000012070001?at=budget%2F2025%2F1735");
+    await renderMinistry();
+    expect(screen.getByTestId("graph-view-center").textContent).toBe("budget/2025/1735");
+    fireEvent.click(screen.getByRole("button", { name: "厚生労働省に戻る" }));
+    expect(window.location.hash).toBe("#/entity/org/6000012070001");
+    expect(screen.getByTestId("graph-view-center").textContent).toBe("org/6000012070001");
+    expect(screen.queryByRole("button", { name: "厚生労働省に戻る" })).toBeNull();
   });
 
   it("GraphViewからの経路始点操作を#/path?from=...に配線する", async () => {

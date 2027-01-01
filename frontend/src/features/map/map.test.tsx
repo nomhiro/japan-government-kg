@@ -47,6 +47,7 @@ describe("名前の配置", () => {
     const dot = { id: "dot", x: 60, y: 0, r: 6 };
     expect(placeLabels([label("a", 0, 1)], [dot], 1).size).toBe(0);
     expect(placeLabels([label("a", 0, 1, { overDots: true })], [dot], 1).size).toBe(1);
+    expect(placeLabels([label("a", 0, 1, { must: true })], [dot], 1).size).toBe(1);
   });
 
   it("海にある物の名前を、近くの島に載せない", () => {

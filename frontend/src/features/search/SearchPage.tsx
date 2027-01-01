@@ -26,8 +26,12 @@ import { typeLabel } from "../../labels";
 import { displayName } from "../../lib/display-name";
 import { axisColorVarForType } from "../../lib/ontology-view";
 import {
+  DEFAULT_GRAPH_PARAMS,
+  EXPLORE_DEFAULT_LAYOUT,
+  exploreHash,
   navigate,
   parseGraphParams,
+  pushGraphHash,
   replaceSearchGraphParams,
   SEARCH_DEFAULT_LAYOUT,
 } from "../../router";
@@ -254,7 +258,7 @@ export function SearchPage({ q }: { q: string }): JSX.Element {
       showDepth={false}
       params={graphParams}
       onParamsChange={(next) => replaceSearchGraphParams(trimmed, next)}
-      onRecenter={(idPath) => navigate({ name: "explore", center: idPath })}
+      onRecenter={(idPath) => pushGraphHash(exploreHash(idPath, { ...DEFAULT_GRAPH_PARAMS, layout: EXPLORE_DEFAULT_LAYOUT, selected: idPath }), "検索結果")}
       onUseAsPathStart={(idPath) => navigate({ name: "path", from: idPath })}
     />
   );

@@ -54,10 +54,13 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
 
   // ルートが変わったら本文の先頭へ戻す。旧実装は前の画面のスクロール位置が
   // 残り、遷移したのに同じ場所を見ているように見えることがあった。
+  // `route` はハッシュが変わるたびに作り直される。図の状態(選択・中心)だけが
+  // 変わったときに先頭へ送ると、詳細ページで点を押すたびに図が画面から逃げる。
+  const place = routeToHash(route);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
     setNavOpen(false);
-  }, [route]);
+  }, [place]);
 
   return (
     <div className={`jg-shell${onMap ? " jg-shell--map" : ""}`}>

@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Route } from "../../router";
 import { AppShell } from "./AppShell";
 
 // オムニボックスは実APIを叩くので、この層のテストでは検索だけを差し替える。
@@ -227,5 +228,20 @@ describe("タブの名前(document.title)", () => {
       </AppShell>,
     );
     expect(document.title).toBe("厚生労働省 — 日本政府ナレッジグラフ");
+  });
+});
+
+describe("本文の先頭へ戻す動き", () => {
+  it("別の画面へ移ったときだけ戻す。図の中で点を押しただけでは動かさない(裁定B142)", () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const shell = (route: Route) => <AppShell route={route}>本文</AppShell>;
+    const { rerender } = render(shell({ name: "entity", idPath: "org/1" }));
+    scrollTo.mockClear();
+    rerender(shell({ name: "entity", idPath: "org/1" }));
+    expect(scrollTo).not.toHaveBeenCalled();
+    rerender(shell({ name: "entity", idPath: "org/2" }));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

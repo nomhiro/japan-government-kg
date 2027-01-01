@@ -290,6 +290,8 @@ export function useMapCamera(options: MapCameraOptions) {
     camera,
     dragging,
     flyTo,
+    /** 動きを付けずに、その場で視点を置く。 */
+    jumpTo: setNow,
     zoomBy,
     reset,
     wasDrag,
