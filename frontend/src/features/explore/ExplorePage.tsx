@@ -7,6 +7,7 @@ import { displayName } from "../../lib/display-name";
 import { latestFiscalYear, ministriesForFiscalYear } from "../../lib/overview-format";
 import { EXPLORE_DEFAULT_LAYOUT, exploreHash, graphFrom, navigate, parseGraphParams, pushGraphHash, replaceExploreParams } from "../../router";
 import { GraphView } from "../graph/GraphView";
+import { pathRouteWith } from "../path/path-ends";
 
 export function ExplorePage({ center }: { center?: string }) {
   useRoute();
@@ -78,7 +79,7 @@ export function ExplorePage({ center }: { center?: string }) {
       onParamsChange={(next) => { if (idPath) replaceExploreParams(idPath, next); }}
       onRecenter={(next, name) => pushGraphHash(exploreHash(next, { ...params, selected: next, types: [], predicates: [] }), name)}
       back={from ? { label: from, onBack: () => history.back() } : undefined}
-      onUseAsPathStart={(from) => navigate({ name: "path", from })}
+      onUseAsPathEnd={(end, next) => navigate(pathRouteWith(end, next))}
     />
   );
 }

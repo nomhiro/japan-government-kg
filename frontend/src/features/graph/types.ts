@@ -1,5 +1,6 @@
 // グラフ部品の契約(裁定B106)。この形だけがエンティティ画面との境界であり、
 // グラフの内部(レイアウトの計算・描画)は外から見えない。
+import type { PathEnd } from "../path/path-ends";
 import type { ReactNode } from "react";
 import type { DescribingValue, EntityRef, Provenance } from "../../api/client";
 import type { GraphParams } from "../../router";
@@ -72,7 +73,7 @@ export interface GraphViewProps {
   /** 前の図に戻る操作。戻る先が無ければ渡さない。 */
   readonly back?: { readonly label: string; readonly onBack: () => void };
   /** 経路探索の始点にする。 */
-  readonly onUseAsPathStart?: (idPath: string) => void;
+  readonly onUseAsPathEnd?: (end: PathEnd, idPath: string) => void;
 }
 
 /** レイアウトが計算した1ノードの位置と見た目。描画側はこれだけを見る。 */

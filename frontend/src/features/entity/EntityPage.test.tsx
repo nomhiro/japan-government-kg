@@ -3,7 +3,7 @@
 // 押せるものは自分で押すテスト(裁定B93: 「描画された」は「動く」ではない)。
 // `GraphView`(別のエージェントが同時に実装している部品)はモックする——
 // ここで検査したいのは「EntityPageがGraphViewPropsの契約通りに呼ぶか」
-// (`onRecenter`/`onUseAsPathStart`/`onParamsChange`が正しい先に配線されて
+// (`onRecenter`/`onUseAsPathEnd`/`onParamsChange`が正しい先に配線されて
 // いるか)であって、グラフの中身の正しさではない。
 //
 // 実データ(`.superpowers/apisamples/entity-*.json`)を厚労省(府省)と
@@ -32,14 +32,14 @@ vi.mock("../graph/GraphView", () => ({
     onParamsChange: (p: { depth: number; layout: "lanes" | "graph"; axes: string[] }) => void;
     onRecenter: (idPath: string, from: string) => void;
     back?: { label: string; onBack: () => void };
-    onUseAsPathStart?: (idPath: string) => void;
+    onUseAsPathEnd?: (end: "from" | "to", idPath: string) => void;
   }) => (
     <div data-testid="graph-view-mock">
       <span data-testid="graph-view-center">{props.center.id_path}</span>
       <button type="button" onClick={() => props.onRecenter("budget/2025/1735", "厚生労働省")}>
         [モック]グラフでノードをクリック(中心を移す)
       </button>
-      <button type="button" onClick={() => props.onUseAsPathStart?.("budget/2025/1735")}>
+      <button type="button" onClick={() => props.onUseAsPathEnd?.("from", "budget/2025/1735")}>
         [モック]グラフから経路の始点にする
       </button>
       {props.back ? <button type="button" onClick={props.back.onBack}>{props.back.label}に戻る</button> : null}

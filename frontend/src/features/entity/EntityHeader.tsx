@@ -7,6 +7,7 @@ import type { EntityDetailResponse, EntityRef } from "../../api/client";
 import { Band, TypeBadge } from "../../components/ui";
 import { typeLabel } from "../../labels";
 import { navigate, routeToHash } from "../../router";
+import { pathRouteWith } from "../path/path-ends";
 import { displayLabel, kindOneLiner, type EntityKind } from "./entity-model";
 
 export function EntityHeader({
@@ -78,9 +79,12 @@ export function EntityHeader({
           <button
             type="button"
             className="jg-btn"
-            onClick={() => navigate({ name: "path", from: idPath })}
+            onClick={() => navigate(pathRouteWith("from", idPath))}
           >
             経路の始点にする
+          </button>
+          <button type="button" className="jg-btn" onClick={() => navigate(pathRouteWith("to", idPath))}>
+            経路の終点にする
           </button>
           <button type="button" className="jg-btn" onClick={() => navigate({ name: "chat" })}>
             この画面について聞く

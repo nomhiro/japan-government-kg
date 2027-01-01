@@ -17,6 +17,7 @@ import { useRoute } from "../../app/useRoute";
 import { Band, Caveat, ErrorBox, Loading, Truncation } from "../../components/ui";
 import { predicateLabel, typeLabel } from "../../labels";
 import { GraphView } from "../graph/GraphView";
+import { pathRouteWith } from "../path/path-ends";
 import { entityHash, graphFrom, navigate, parseGraphParams, pushGraphHash, replaceGraphParams, routeToHash, type GraphLayout, type GraphParams } from "../../router";
 import { EntityHeader } from "./EntityHeader";
 import { FactsPanel } from "./FactsPanel";
@@ -151,7 +152,7 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
             onRecenter={(next, name) => pushGraphHash(
               entityHash(idPath, { ...graphParams, center: next, selected: next, types: [], predicates: [] }, defaultLayout), name)}
             back={back}
-            onUseAsPathStart={(nextIdPath) => navigate({ name: "path", from: nextIdPath })}
+            onUseAsPathEnd={(end, nextIdPath) => navigate(pathRouteWith(end, nextIdPath))}
           />
           <Caveat>{graphCaveatText(movedTo ? "generic" : kind)}</Caveat>
         </div>

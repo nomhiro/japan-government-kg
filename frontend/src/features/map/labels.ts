@@ -4,6 +4,8 @@
 // 出していない名前があることは画面で言う(裁定B82・B114)。全部の名前は
 // 一覧と「すべての関係を表で」にある。
 
+import type { Bounds } from "./camera";
+
 export type LabelSide = "right" | "left" | "below" | "above";
 
 export interface LabelRequest {
@@ -90,6 +92,19 @@ function overlaps(a: Box, b: Box): boolean {
   return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 }
 
+/** 名前を置いてよい左右の端と、上に浮かぶ部品が隠す四角(どちらも図の座標)。 */
+export interface VisibleArea {
+  readonly left: number;
+  readonly right: number;
+  readonly covered?: Bounds;
+}
+
+function isVisible(box: Box, k: number, area: VisibleArea): boolean {
+  if (box.x0 < area.left * k || box.x1 > area.right * k) return false;
+  const c = area.covered;
+  return !c || !overlaps(box, { x0: c.x * k, y0: c.y * k, x1: (c.x + c.w) * k, y1: (c.y + c.h) * k });
+}
+
 /** 点そのもの(名前で隠さない)。 */
 export interface LabelObstacle {
   readonly id: string;
@@ -102,6 +117,8 @@ export function placeLabels(
   requests: readonly LabelRequest[],
   obstacles: readonly LabelObstacle[],
   k: number,
+  /** 見えている範囲。外へ出る名前は、ほかの向きを試し、無ければ置かない。 */
+  visible?: VisibleArea,
 ): ReadonlyMap<string, PlacedLabel> {
   const taken: { id: string; box: Box; dot?: boolean }[] = obstacles.map((o) => ({
     id: o.id,
@@ -112,10 +129,11 @@ export function placeLabels(
   const ordered = [...requests].sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const req of ordered) {
     const sides = req.sides ?? DEFAULT_SIDES;
-    // 2巡目は、点に重ねてよい物だけ。
+    // 2巡目は、点に重ねても、端を越えても置く物だけ。
     for (const [i, side] of [...sides, ...(req.must ? sides : [])].entries()) {
       const overDots = req.overDots || i >= sides.length;
       const box = boxFor(req.x * k, req.y * k, req, side);
+      if (i < sides.length && visible && !isVisible(box, k, visible)) continue;
       if (req.within && !isWithin(box, k, req.within)) continue;
       if (req.avoid?.some((c) => touches(box, k, c))) continue;
       if (taken.some((t) => t.id !== req.id && !(overDots && t.dot) && overlaps(t.box, box))) continue;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { predicateLabel, typeLabel } from "../../labels";
 import type { GraphParams } from "../../router";
 import { Icon } from "../map/MapParts";
@@ -11,6 +11,29 @@ export function GraphFilters({ model, params, onChange }: {
   onChange: (next: GraphParams) => void;
 }) {
   const [find, setFind] = useState("");
+  const pop = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    // 窓を閉じるために押した所に点があっても、図は動かさない。
+    let onlyClosing = false;
+    const closeOutside = (e: PointerEvent) => {
+      const target = e.target as Element;
+      onlyClosing = Boolean(pop.current?.open) && !pop.current!.contains(target);
+      if (!onlyClosing) return;
+      pop.current!.open = false;
+      onlyClosing = target.closest(".jg-graph-node") !== null;
+    };
+    const swallow = (e: MouseEvent) => {
+      if (onlyClosing) e.stopPropagation();
+      onlyClosing = false;
+    };
+    // 図は押された知らせを途中で使い切ることがあるので、先に受け取る。
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("click", swallow, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("click", swallow, true);
+    };
+  }, []);
   const types = [...new Set(model.nodes.map((n) => n.type))].sort();
   const predicates = [...new Set(model.edges.map((e) => e.predicate))].sort();
   const matches = find.trim() ? model.nodes.filter((n) => displayLabel(n).toLocaleLowerCase().includes(find.trim().toLocaleLowerCase())) : [];
@@ -20,10 +43,10 @@ export function GraphFilters({ model, params, onChange }: {
     onChange({ ...params, [key]: current.includes(value) ? current.filter((s) => s !== value) : [...current, value] });
   };
   return (
-    <details className="jg-pop">
+    <details className="jg-pop" ref={pop}>
       <summary className="jg-dock__btn" data-active={active}>
         <Icon d="M4 7h16M7 12h10M10 17h4" size={18} />
-        {active ? "絞り込み中" : "探す・絞り込む"}
+        <span className="jg-dock__text">{active ? "絞り込み中" : "探す・絞り込む"}</span>
       </summary>
       <div className="jg-pop__body jg-graph-filters">
         <div className="jg-graph-find">

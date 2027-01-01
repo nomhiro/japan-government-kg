@@ -42,16 +42,16 @@ describe("ChatPage", () => {
     expect(screen.getByText("たとえばこちらです。")).toBeTruthy();
   });
 
-  it("よくある問いのカードを押すと、送信せずに質問欄へ文言が入る", async () => {
+  it("よくある問いのカードを押すと、そのまま質問する(裁定B143)", async () => {
+    chatMock.mockResolvedValue({ answer: "こちらです。", ...emptyMeta() });
     render(<ChatPage />);
     const user = userEvent.setup();
     const card = screen.getAllByRole("button", { name: /厚生労働省/ })[0]!;
     await user.click(card);
-    expect(screen.getByRole("textbox", { name: "質問" })).toHaveProperty(
-      "value",
-      "厚生労働省が所管する予算事業をいくつか教えて",
-    );
-    expect(chatMock).not.toHaveBeenCalled();
+    expect(chatMock).toHaveBeenCalledTimes(1);
+    expect(chatMock.mock.calls[0]![0]).toBe("厚生労働省が所管する予算事業をいくつか教えて");
+    expect(await screen.findByText("こちらです。")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "質問" })).toHaveProperty("value", "");
   });
 
   it("**核心**: 待っている間は経過秒数を数えるだけで、偽の段階を出さない。応答が来たら答え・調べたエンティティ・根拠にした語彙・道具呼び出し履歴を出し、履歴を保存する", async () => {

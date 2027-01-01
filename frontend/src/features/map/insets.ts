@@ -1,7 +1,7 @@
 // 図の上に浮かぶ部品が隠す幅(裁定B136)。map.css / graph.css の寸法と対。
 // 選んだ点がカードの下に隠れないように、視点はこの分だけ中心をずらす。
 import { useSyncExternalStore } from "react";
-import type { Insets, Size } from "./camera";
+import type { Bounds, Insets, Size } from "./camera";
 
 /** これ以上なら、カードは左に立つ。狭ければ下から出る(CSSの media と同じ値)。 */
 export const WIDE_MIN = 900;
@@ -27,6 +27,14 @@ export function useStacked(): boolean {
     },
     () => typeof window.matchMedia === "function" && window.matchMedia(STACKED).matches,
   );
+}
+
+/** 狭い画面で、拡大縮小のボタンが隠す四角(画面のpx)。map.css の `.jg-zoom` と対。 */
+export function zoomButtonsBox(size: Size, card: boolean): Bounds {
+  const h = 3 * 44 + 8;
+  // `mapInsets` は背の低い画面で余白を縮めるが、ボタンの位置は縮まない。
+  const bottom = (card ? size.h * SHEET_RATIO : 0) + 72;
+  return { x: size.w - 60, y: size.h - bottom - h, w: 60, h };
 }
 
 export function mapInsets(size: Size, frame: "full" | "inline", card: boolean, stacked = false): Insets {

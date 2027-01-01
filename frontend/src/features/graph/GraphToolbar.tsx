@@ -45,10 +45,11 @@ export function AxisChips({
   );
 }
 
-const LAYOUTS: readonly { readonly key: GraphLayout; readonly label: string }[] = [
+/** `more` は、狭い画面では省く。 */
+const LAYOUTS: readonly { readonly key: GraphLayout; readonly label: string; readonly more?: string }[] = [
   { key: "organic", label: "点と線" },
   { key: "graph", label: "構造" },
-  { key: "lanes", label: "流れ(レーン)" },
+  { key: "lanes", label: "流れ", more: "(レーン)" },
 ];
 
 export interface GraphDockProps {
@@ -77,7 +78,7 @@ export function GraphDock(props: GraphDockProps): JSX.Element {
         <div className="jg-seg" role="group" aria-label="並べ方">
           {LAYOUTS.map((l) => (
             <button key={l.key} type="button" aria-pressed={layout === l.key} onClick={() => props.onLayoutChange(l.key)}>
-              {l.label}
+              {l.label}{l.more ? <span className="jg-dock__more">{l.more}</span> : null}
             </button>
           ))}
         </div>
@@ -93,7 +94,7 @@ export function GraphDock(props: GraphDockProps): JSX.Element {
         {props.filters}
         <button type="button" className="jg-dock__btn" aria-pressed={props.showTable} onClick={props.onToggleTable}>
           <Icon d="M4 6h16M4 12h16M4 18h16" size={18} />
-          すべての関係を表で
+          <span className="jg-dock__text">すべての関係を表で</span>
         </button>
       </div>
       {props.notes}

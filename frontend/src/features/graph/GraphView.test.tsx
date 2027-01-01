@@ -174,8 +174,30 @@ describe("GraphView(厚労省の実サンプル: 26ノード・25辺)", () => {
     const status = screen.getByText(/^記録\d+件・つながり/);
     expect(status.textContent).toContain("記録51件・つながり50件");
     // 展開後は「追加済み」に変わり、もう一度は押せない。
-    const addedBtn = within(inspector).getByRole("button", { name: /追加済み/ }) as HTMLButtonElement;
-    expect(addedBtn.disabled).toBe(true);
+    const addedBtn = within(inspector).getByRole("button", { name: /追加済み/ });
+    expect(addedBtn.getAttribute("aria-disabled")).toBe("true");
+    // `disabled` にすると、キーボードで押した人の居場所がページの先頭へ飛ぶ。
+    expect(document.activeElement).toBe(addedBtn);
+    await user.click(addedBtn);
+    expect(status.textContent).toContain("記録51件・つながり50件");
+  });
+
+  it("絞り込みの窓は、外側を押すと閉じ、中を押しても閉じない", async () => {
+    const user = userEvent.setup();
+    const onRecenter = vi.fn();
+    const { container } = render(<Harness onRecenter={onRecenter} />);
+    await screen.findByRole("button", { name: "府省: 厚生労働省" });
+    const pop = container.querySelector<HTMLDetailsElement>(".jg-pop")!;
+    pop.open = true;
+    await user.click(pop.querySelector("input")!);
+    expect(pop.open).toBe(true);
+    // 閉じるために押した所に点があっても、その点へは移らない。
+    const node = screen.getByRole("button", { name: /^予算事業: 中毒情報センター情報基盤整備費/ });
+    await user.click(node);
+    expect(pop.open).toBe(false);
+    expect(onRecenter).not.toHaveBeenCalled();
+    await user.click(node);
+    expect(onRecenter).toHaveBeenCalledTimes(1);
   });
 
   it("hoverすると、隔てたノード(隣接しないノード)がis-dimになる", async () => {

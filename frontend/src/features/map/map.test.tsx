@@ -56,6 +56,16 @@ describe("名前の配置", () => {
     expect(placeLabels([label("a", 0, 1, { avoid: land, sides: ["right", "left"] })], [], 1).get("a")?.side).toBe("left");
   });
 
+  it("画面の端で切れる名前と、上に浮かぶ部品に隠れる名前は、別の向きにするか、出さない", () => {
+    const edge = { left: -200, right: 60 };
+    expect(placeLabels([label("a", 0, 1)], [], 1, edge).size).toBe(0);
+    expect(placeLabels([label("a", 0, 1, { sides: ["right", "left"] })], [], 1, edge).get("a")?.side).toBe("left");
+    expect(placeLabels([label("a", 0, 1, { must: true })], [], 1, edge).size).toBe(1);
+    const covered = { left: -500, right: 500, covered: { x: 40, y: -20, w: 50, h: 40 } };
+    expect(placeLabels([label("a", 0, 1)], [], 1, covered).size).toBe(0);
+    expect(placeLabels([label("a", 0, 1, { sides: ["right", "left"] })], [], 1, covered).get("a")?.side).toBe("left");
+  });
+
   it("島の中に収まらない名前は出さない", () => {
     expect(placeLabels([label("a", 0, 1, { within: { x: 0, y: 0, r: 60 } })], [], 1).size).toBe(0);
     expect(placeLabels([label("a", 0, 1, { within: { x: 0, y: 0, r: 200 } })], [], 1).size).toBe(1);
