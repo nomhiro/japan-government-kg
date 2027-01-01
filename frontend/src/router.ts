@@ -129,8 +129,15 @@ export function routeToHash(route: Route): string {
 let navigations = 0;
 
 export function navigate(route: Route): void {
-  navigations += 1;
+  const before = location.hash;
   location.hash = routeToHash(route);
+  if (location.hash !== before) {
+    navigations += 1;
+    return;
+  }
+  // もうその場所にいると、画面は描き直されない。ここで先頭へ送る。数えると、
+  // 次に図の点を押したときに「移る操作をした」と取り違える。
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 /**

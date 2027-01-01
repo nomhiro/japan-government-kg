@@ -246,6 +246,11 @@ describe("本文の先頭へ戻す動き", () => {
     navigate({ name: "entity", idPath: "org/2" });
     rerender(shell({ name: "entity", idPath: "org/2" }));
     expect(scrollTo).toHaveBeenCalledTimes(2);
+    // もうその場所にいるときも先頭へ戻す。そのあと図の点を押しても、もう動かさない。
+    navigate({ name: "entity", idPath: "org/2" });
+    expect(scrollTo).toHaveBeenCalledTimes(3);
+    rerender(shell({ name: "entity", idPath: "org/2" }));
+    expect(scrollTo).toHaveBeenCalledTimes(3);
     vi.unstubAllGlobals();
   });
 
