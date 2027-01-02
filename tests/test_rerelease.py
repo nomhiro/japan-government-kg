@@ -37,7 +37,7 @@ def old_release(houjin_with_a_company, tmp_path, monkeypatch) -> Path:
     })
     out = tmp_path / "old"
     with monkeypatch.context() as m:
-        m.setattr(payee_names, "withhold", lambda path: None)
+        m.setattr(payee_names, "withhold", lambda path, **_: None)
         report = pipeline.run(
             {"houjin-bangou": DAY, "rs-system": DAY}, out, include_all_corporations=True,
             corporations_scope="payees",

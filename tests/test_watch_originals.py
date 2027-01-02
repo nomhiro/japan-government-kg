@@ -42,15 +42,16 @@ def test_what_is_reported(runs, found):
 class _Commands:
     """`az` と `gh` の代役。"""
 
-    def __init__(self, runs, issues=()):
-        self.runs, self.issues, self.calls = runs, list(issues), []
+    def __init__(self, runs, issues=(), public=None):
+        self.runs, self.public, self.issues, self.calls = runs, public, list(issues), []
 
     def __call__(self, args, **kwargs):
         self.calls.append(args)
         if args[0] == "az":
-            if self.runs is None:
+            runs = self.public if "/public/" in args[args.index("--url") + 1] else self.runs
+            if runs is None:
                 return types.SimpleNamespace(returncode=1, stdout='{"value": []}', stderr="secret-account-name")
-            body = {"value": [{"properties": {"status": s, "startTime": t, "template": "secret-account-name"}} for s, t in self.runs]}
+            body = {"value": [{"properties": {"status": s, "startTime": t, "template": "secret-account-name"}} for s, t in runs]}
             return types.SimpleNamespace(returncode=0, stdout=json.dumps(body), stderr="")
         out = json.dumps(self.issues) if args[:3] == ["gh", "issue", "list"] else ""
         return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
@@ -62,6 +63,7 @@ class _Commands:
 @pytest.fixture
 def go(monkeypatch):
     monkeypatch.setenv("JOB_ID", "/subscriptions/x/jobs/y")
+    monkeypatch.setenv("JOB_ID_PUBLIC", "")  # secretが無いとき、GitHubは空を渡す
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
     monkeypatch.setenv("GITHUB_REPOSITORY_OWNER", "owner")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://example.test")
@@ -73,6 +75,48 @@ def go(monkeypatch):
         return mod.main(["--days", "8"], now=NOW), commands
 
     return run
+
+
+@pytest.fixture
+def go_both(go, monkeypatch):
+    """公開の原本のジョブも見る。"""
+    monkeypatch.setenv("JOB_ID_PUBLIC", "/subscriptions/x/public/z")
+
+    def run(runs, public, issues=()):
+        commands = _Commands(runs, issues, public)
+        monkeypatch.setattr(mod.subprocess, "run", commands)
+        return mod.main(["--days", "8"], now=NOW), commands
+
+    return run
+
+
+def _titles(commands) -> list[str]:
+    return [c[c.index("--title") + 1] for c in commands.made("create")]
+
+
+def test_only_one_job_is_looked_at_without_the_second_id(go):
+    _, commands = go([GOOD])
+    assert len([c for c in commands.calls if c[0] == "az"]) == 1
+
+
+def test_both_jobs_are_looked_at_and_told_apart(go_both):
+    assert go_both([GOOD], [GOOD])[0] == 0
+    code, commands = go_both([BAD], [BAD])
+    assert (code, _titles(commands)) == (1, [mod.FAILING, f"{mod.FAILING}(法人番号と法令)"])
+    political, public = (c[c.index("--body") + 1] for c in commands.made("create"))
+    assert "`kind: run`" in political
+    assert "`kind: refresh-run`" in public
+    assert _titles(go_both(None, [BAD])[1]) == [mod.UNREADABLE, f"{mod.FAILING}(法人番号と法令)"]
+
+
+def test_an_issue_of_one_job_does_not_silence_the_other(go_both):
+    issue = {"number": 7, "title": mod.FAILING, "body": f"x {BAD[1]}", "comments": []}
+    _, commands = go_both([BAD], [BAD], [issue])
+    assert _titles(commands) == [f"{mod.FAILING}(法人番号と法令)"]
+    # 読めないことは、開いているIssueがある間は1回だけ言う
+    issue["title"] = f"{mod.UNREADABLE}(法人番号と法令)"
+    _, commands = go_both([GOOD], None, [issue])
+    assert not commands.made("create") + commands.made("comment")
 
 
 def test_nothing_is_said_when_all_is_well(go):

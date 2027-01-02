@@ -106,6 +106,17 @@ def _run(tmp_path, *groups: list[str]) -> tuple[str, payee_names.WithholdReport]
     return path.read_text(encoding="utf-8"), report
 
 
+def test_the_withheld_values_are_handed_back_only_when_asked(tmp_path):
+    """版づくりが、所有者の読む一覧を作るために使う。伏せた名前と、名前を消した説明の、元の文字列。"""
+    role = f'<{BASE}/id/budget/2025/1/1> {_b("role")} "見本太郎による調査"^^<{BASE}/s> {RS} .'
+    path = tmp_path / "kg.nq"
+    lines = [*_exp(1, "見本太郎"), role, *_exp(2, "株式会社見本")]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    found = {"前からある値"}
+    payee_names.withhold(path, withheld=found)
+    assert found == {"前からある値", "見本太郎", "見本太郎による調査"}
+
+
 def test_every_place_that_carries_the_name_is_replaced(tmp_path):
     """表示名、支払先名、ブロック名、役割と流れの説明の中の名前。金額は残る。"""
     s = f"<{BASE}/id/budget/2025/1/1>"

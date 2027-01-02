@@ -1,7 +1,8 @@
 """B-1: リリースをGitHub Releasesへ公開する仕組み。
 
-**GitHub Actionsのワークフローにしていない理由はこのモジュールではなく
-`scripts/publish-release.sh`のコメントに書く**(利用者がまず読むのはあちら)。
+手元の版は、`scripts/publish-release.sh` がこれで公開する。自動の版づくり
+(`jgkg.refresh_build`)は、dry-runの検査とリリースノートだけに使う。公開するのは
+`.github/workflows/release-kg.yml` である(裁定B141)。
 
 公開前の検査が本体である: manifest.jsonが記録しているsha256と、実物の
 `tdb2.tar.gz`・`kg.nq`のsha256が一致することを確かめ、一致しなければ

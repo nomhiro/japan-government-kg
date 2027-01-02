@@ -291,6 +291,10 @@ docker push "$ACR_NAME.azurecr.io/jgkg-api:$API_IMAGE_TAG"
 
 ### 6. 配備する
 
+**KGの版だけを替えるときは、この段を手で流さない。** 承認の後に `release-kg.yml` が、KGの
+イメージだけを差し替える（[refresh.md](refresh.md)）。APIや設定を替えるためにここを流すときは、
+`imageTag` に**今動いている版の名前**を渡す。手元の `.env` の古い値を渡すと、KGが古い版に戻る。
+
 ```bash
 az deployment group create \
   --resource-group "$RESOURCE_GROUP" \

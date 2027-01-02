@@ -28,7 +28,7 @@
 ネットワークを含めない。仕様§10)。
 
 **検査の粒度に非対称がある(A-1レビュー指摘。安全側なので挙動は変えていない)。**
-`--source`を複数渡したとき、事前検査(上書き拒否・URL未設定)は**1つでも
+`--source`を複数渡したとき、事前検査(上書き拒否)は**1つでも
 引っかかればバッチ全体を止める**が、実行時の取得失敗は**源ごとに独立**
 していて他の源は試みられる(下記`main`のtry/except参照)。利用者が
 気づきにくい非対称であることに注意すること。
@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         description="取得段(コネクタ)を呼ぶディスパッチャ。source_idごとに"
-        "必要な引数が違う(--year はrs-systemのみ、houjin-bangouは.envのURL)"
+        "必要な引数が違う(--year はrs-systemのみ、houjin-bangouは.envのURL。空なら公式のページから引く)"
     )
     parser.add_argument(
         "--source",
@@ -329,22 +329,6 @@ def main(argv: list[str] | None = None) -> int:
     url = ""
     if "houjin-bangou" in requested:
         url = get_settings().houjin_bangou_url
-        if not url:
-            print(
-                "エラー: 環境変数 JGKG_HOUJIN_BANGOU_URL が未設定(または空)。"
-                "houjin-bangou の全件データはURLに月次で変わる識別子"
-                "(selDlFileNo)を含むため、ソースコードに書けない。次の手順で"
-                "値を確認し .env に設定する:\n"
-                "  1. https://www.houjin-bangou.nta.go.jp/download/zenken/ を開く\n"
-                "  2.「全国・CSV形式・Unicode」の行の doDownload(<番号>) の"
-                "<番号>を確認する(Shift-JIS版ではないこと)\n"
-                "  3. .env に次の形で設定する:\n"
-                "     JGKG_HOUJIN_BANGOU_URL=https://www.houjin-bangou.nta.go.jp/"
-                "download/zenken/index.html?event=download&selDlFileNo=<番号>\n"
-                "(番号は月次のデータ更新ごとに変わる。詳細は .env.example のコメント参照)",
-                file=sys.stderr,
-            )
-            return 1
 
     failed: list[str] = []
     for source_id in requested:

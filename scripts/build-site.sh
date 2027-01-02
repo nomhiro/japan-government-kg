@@ -104,6 +104,5 @@ echo "              自動で配信し、直後に本番を検査する(CD)。"
 echo "              配信だけが失敗したときは: gh run rerun <実行番号> --failed"
 echo
 echo "**サイト(オントロジー)の配信はCDで自動化されている。**"
-echo "手作業で意図を表明する必要があるのは**データ成果物の配布**のほう:"
-echo "  scripts/publish-release.sh(data/ は .gitignore 対象でCIが持てないため"
-echo "  ローカルからしか配信できない)"
+echo "**データ成果物(KG)の公開には、所有者の承認が要る**(docs/refresh.md)。"
+echo "手元で作った版を公開するときは scripts/publish-release.sh を使う。"

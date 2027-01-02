@@ -88,7 +88,8 @@ class Ledger:
                 self._read(json.loads(line))
 
     def _read(self, row: dict) -> None:
-        if row.get("kind") == "run":
+        # 同じ台帳に、ほかの収集者も書く
+        if row.get("kind") == "run" and row.get("collector") == pf.SOURCE_ID:
             self.last_run = max(self.last_run, row, key=lambda r: r.get("started", ""))
         elif row.get("action") == "removed":
             self.removed.add(row["blob"].rsplit("/", 1)[-1])

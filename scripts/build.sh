@@ -46,6 +46,14 @@ export PYTHONUTF8=1
 
 : "${JENA_VERSION:?JENA_VERSION を .env に設定する}"
 
+# JGKG_NATIVE_JENA=1 なら、索引をdockerを使わずに作る(版づくりのイメージの中。
+# docker/builder.Dockerfile)。JGKG_JENA_VERSION は、イメージに実際に入っている版。
+# manifest に違う版を書かないように、先に照合する。
+if [ "${JGKG_NATIVE_JENA:-}" = 1 ] && [ "${JGKG_JENA_VERSION:-}" != "$JENA_VERSION" ]; then
+  echo "エラー: 入っているJenaの版が JENA_VERSION と違う" >&2
+  exit 1
+fi
+
 usage() {
   cat >&2 <<'USAGE'
 使い方: scripts/build.sh --source <ID>=<YYYY-MM-DD> [--source ...] [オプション]
@@ -300,16 +308,29 @@ echo "== TDB2インデックス構築(コンテナのネイティブ層) =="
 # cp932 や NTFS の予約文字と同じ、Windowsでしか出ない類型(設計書§11.1の再現性)。
 rm -f "${OUT}/tdb2.tar.gz"
 NATIVE_BUILD_LOG="${OUT}/.native-tdb2-build.log"
+# dockerを使わないときは、毎回新しい作業場所に作る(前の索引に足さないため)。
+if [ "${JGKG_NATIVE_JENA:-}" = 1 ]; then
+  WORK_DIR="$PWD"
+  INDEX_PARENT=$(mktemp -d)
+else
+  WORK_DIR=/work
+  INDEX_PARENT=
+fi
 NATIVE_SCRIPT="set -e
-mkdir -p /tdb2
-tdb2.tdbloader --loc /tdb2 /work/${OUT}/kg.nq
-du -sb /tdb2
-tar -czf /work/${OUT}/tdb2.tar.gz -C / tdb2
+mkdir -p ${INDEX_PARENT}/tdb2
+tdb2.tdbloader --loc ${INDEX_PARENT}/tdb2 ${WORK_DIR}/${OUT}/kg.nq
+du -sb ${INDEX_PARENT}/tdb2
+tar -czf ${WORK_DIR}/${OUT}/tdb2.tar.gz -C ${INDEX_PARENT}/ tdb2
 "
 # pipefail は先頭で設定済み(set -euo pipefail)。docker側が失敗すれば
 # パイプ全体の終了コードが非0になり set -e で止まる
-MSYS_NO_PATHCONV=1 docker compose --profile tools run --rm --entrypoint sh jena-tools \
-  -c "$NATIVE_SCRIPT" 2>&1 | tee "$NATIVE_BUILD_LOG"
+if [ "${JGKG_NATIVE_JENA:-}" = 1 ]; then
+  sh -c "$NATIVE_SCRIPT" 2>&1 | tee "$NATIVE_BUILD_LOG"
+  rm -rf "$INDEX_PARENT"
+else
+  MSYS_NO_PATHCONV=1 docker compose --profile tools run --rm --entrypoint sh jena-tools \
+    -c "$NATIVE_SCRIPT" 2>&1 | tee "$NATIVE_BUILD_LOG"
+fi
 phase_done "tdbloader(コンテナのネイティブ層でTDB2構築+tar.gz化)"
 
 echo "== 構築結果の実物検査 =="
@@ -386,9 +407,9 @@ if [ "$DATA0001_FOUND" -ne 1 ]; then
        "見えなかった。TDB2の実データが構築されていない疑い)" >&2
   exit 1
 fi
-# du -sb の出力(`<バイト数><TAB>/tdb2`)をログから取り出す。§6.3の8GiB判定に
+# du -sb の出力(`<バイト数><TAB>…/tdb2`)をログから取り出す。§6.3の8GiB判定に
 # 使う数値なので、**読み取れなければ manifest に黙って書かず、ここで止める**
-TDB2_EXPANDED_BYTES=$(grep -P '^[0-9]+\t/tdb2$' "$NATIVE_BUILD_LOG" | tail -1 | cut -f1)
+TDB2_EXPANDED_BYTES=$(grep -P '^[0-9]+\t.*/tdb2$' "$NATIVE_BUILD_LOG" | tail -1 | cut -f1)
 if [ -z "$TDB2_EXPANDED_BYTES" ]; then
   echo "エラー: du -sb の出力を ${NATIVE_BUILD_LOG} から読み取れなかった" \
        "(TDB2展開後サイズを記録できない。§6.3の8GiB判定に必要)" >&2

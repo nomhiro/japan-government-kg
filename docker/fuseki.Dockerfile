@@ -13,6 +13,8 @@
 FROM eclipse-temurin:21-jre
 
 ARG JENA_VERSION
+# Apacheの公式の .sha512 の値(6.2.0)。JENA_VERSION を変えるときは、これも替える
+ARG FUSEKI_SHA512=ba65f5867d2d4741b2ed9e2af5a0d4fbb447909894ab2a0c6bc4dac8997f4fe339c87b13c48d45d054977769f0f8bf763ea346b1f7792d5cdc458041bd43a132
 ENV FUSEKI_HOME=/opt/fuseki
 ENV JGKG_JENA_VERSION=${JENA_VERSION}
 
@@ -21,6 +23,7 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     curl -fsSL -o /tmp/fuseki.tar.gz \
       "https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-${JENA_VERSION}.tar.gz"; \
+    echo "${FUSEKI_SHA512}  /tmp/fuseki.tar.gz" | sha512sum -c -; \
     tar -xzf /tmp/fuseki.tar.gz -C /opt; \
     rm /tmp/fuseki.tar.gz; \
     # バージョンに依らない固定パスを作る(compose の command をバージョンから切り離す)

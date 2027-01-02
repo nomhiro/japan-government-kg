@@ -89,7 +89,9 @@ def _read(meta: Path) -> Snapshot:
     return Snapshot(
         source_id=data["source_id"],
         fetched_on=datetime.date.fromisoformat(data["fetched_on"]),
-        path=Path(data["path"]),
+        # 記録の `path` は使わない。取得したOSの区切り文字のままなので、Windowsで取得した
+        # 物をLinuxで読むと、1つの長いファイル名になって見つからない
+        path=meta.with_name(meta.name.removesuffix(".meta.json")),
         sha256=data["sha256"],
         byte_size=data["byte_size"],
     )

@@ -2,9 +2,11 @@
 
 GitHub Actionsが1日1回流す(.github/workflows/originals-watch.yml)。標準ライブラリだけで動く。
 
+見るジョブは2つ(`JOBS`)。2つ目のIDが空なら、1つ目だけを見る。
+
 読むのは、ジョブの実行の状態と始まった時刻だけである。Issueもログも公開されるので、
 Azureの応答とエラー文は出さない(環境変数に置き場の名前が入っている)。失敗の理由は、
-置き場の台帳(`ledger/`)の一番新しい `kind: run` の行にある。
+置き場の台帳(`ledger/`)の一番新しい、`JOBS` に書いた `kind` の行にある。
 
 終了コード: 0 = 問題なし、1 = 知らせることがある(調べられなかったときも1)。
 """
@@ -21,6 +23,8 @@ import sys
 SILENT = "原本の定期取得が動いていない"
 FAILING = "原本の定期取得が失敗している"
 UNREADABLE = "原本の定期取得を確かめられない"
+# ジョブのIDが入る環境変数、Issueの題に足す呼び名、台帳の `kind`
+JOBS = (("JOB_ID", "", "run"), ("JOB_ID_PUBLIC", "(法人番号と法令)", "refresh-run"))
 API = "2025-01-01"
 BOT = "github-actions[bot]"
 
@@ -63,7 +67,8 @@ def _own_comments(issue: dict) -> str:
     return "".join(c["body"] for c in issue["comments"] if c["author"]["login"] == BOT.removesuffix("[bot]"))
 
 
-def tell(found: list[tuple[str, str]]) -> None:
+def tell(found: list[tuple[str, str, str]]) -> None:
+    """`found` は (題, 見分ける印, 台帳の `kind`)。"""
     repo = os.environ["GITHUB_REPOSITORY"]
     link = f"{os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     # 誰でもIssueを立てられるので、このワークフローが立てた物だけを見る。
@@ -74,12 +79,12 @@ def tell(found: list[tuple[str, str]]) -> None:
     if listed.returncode:
         sys.exit("Issueの一覧を読めない")
     issues = {i["title"]: i for i in json.loads(listed.stdout)}
-    for title, mark in found:
-        text = f"{mark}\n\n見張りの実行: {link}\n理由は、置き場の台帳の一番新しい `kind: run` の行にある。"
+    for title, mark, kind in found:
+        text = f"{mark}\n\n見張りの実行: {link}\n理由は、置き場の台帳の一番新しい `kind: {kind}` の行にある。"
         issue = issues.get(title)
         if issue is None:
             args = ["create", "--title", title, "--body", text, "--assignee", os.environ["GITHUB_REPOSITORY_OWNER"]]
-        elif title == UNREADABLE or mark in issue["body"] + _own_comments(issue):
+        elif title.startswith(UNREADABLE) or mark in issue["body"] + _own_comments(issue):
             continue
         else:
             args = ["comment", str(issue["number"]), "--body", text]
@@ -91,8 +96,14 @@ def main(argv: list[str], now: datetime.datetime | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--days", type=int, default=8, help="これより長く始まっていなければ知らせる")
     args = ap.parse_args(argv)
-    found = findings(executions(os.environ["JOB_ID"]), now or datetime.datetime.now(datetime.UTC), args.days)
-    for title, mark in found:
+    now = now or datetime.datetime.now(datetime.UTC)
+    found = [
+        (title + name, mark, kind)
+        for key, name, kind in JOBS
+        if key == "JOB_ID" or os.environ.get(key)
+        for title, mark in findings(executions(os.environ[key]), now, args.days)
+    ]
+    for title, mark, _ in found:
         print(f"{title}: {mark}")
     if not found:
         print("問題なし")

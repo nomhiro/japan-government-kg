@@ -9,6 +9,9 @@ name: Originals watch
 # 動かす順番: environment `originals-watch` を、使える枝を main だけにして作る(作らずに
 # 動かすと、制限の無い environment が自動で作られる)。secrets を2つ入れ、最後に変数
 # `ORIGINALS_WATCH` を true にする。
+#
+# 2つ目のジョブ(法人番号と法令。collect_public_sources.py)は、そのジョブの予定を有効に
+# した後に、secret `AZURE_WATCH_JOB_ID_PUBLIC` を足すと見る。先に足すと「動いていない」と出る。
 
 on:
   schedule:
@@ -33,7 +36,7 @@ jobs:
       id-token: write
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Sign in to Azure
         # 失敗しても次へ進む。読めなかったことも、次の段がIssueで知らせる。
@@ -44,9 +47,10 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Look at the job
+      - name: Look at the jobs
         env:
           JOB_ID: ${{ secrets.AZURE_WATCH_JOB_ID }}
+          JOB_ID_PUBLIC: ${{ secrets.AZURE_WATCH_JOB_ID_PUBLIC }}
           GH_TOKEN: ${{ github.token }}
           DAYS: ${{ inputs.days || '8' }}
         run: python3 scripts/watch-originals.py --days "$DAYS"

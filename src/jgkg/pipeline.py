@@ -22,6 +22,7 @@ import argparse
 import dataclasses
 import datetime
 import json
+import os
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
@@ -2060,7 +2061,13 @@ def run(
 
     # 裁定B128: 団体と確かめられない支払先名を外す。**kg.nqへの追記がすべて
     # 終わった後に当てる** —— 据え置いたグラフも法人の登録名も、ここで初めて揃う
-    names_withheld = payee_names.withhold(out_dir / "kg.nq")
+    withheld: set[str] = set()
+    names_withheld = payee_names.withhold(out_dir / "kg.nq", withheld=withheld)
+    # 伏せた元の名前は、指された場所にだけ書く(版づくりが、所有者の読む一覧を作るため)
+    if record := os.environ.get("JGKG_WITHHELD_RECORD_FILE"):
+        Path(record).write_text(
+            json.dumps(sorted(withheld), ensure_ascii=False), encoding="utf-8"
+        )
     print(f"支払先の名前を外した件数: {names_withheld}")
 
     surviving_graphs = sorted(str(c.identifier) for c in clean.graphs() if len(c) > 0)
