@@ -871,6 +871,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "linkml" },
+    { name = "openpyxl" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyshacl" },
@@ -891,6 +892,7 @@ collector = [
     { name = "azure-identity" },
     { name = "azure-storage-blob" },
     { name = "httpx" },
+    { name = "openpyxl" },
     { name = "pydantic-settings" },
 ]
 
@@ -900,6 +902,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "linkml", specifier = "==1.11.1" },
+    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pydantic", specifier = ">=2.10" },
     { name = "pydantic-settings", specifier = ">=2.7" },
     { name = "pyshacl", specifier = ">=0.29" },
@@ -917,6 +920,7 @@ collector = [
     { name = "azure-identity", specifier = ">=1.25.3" },
     { name = "azure-storage-blob", specifier = ">=12.24" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pydantic-settings", specifier = ">=2.7" },
 ]
 

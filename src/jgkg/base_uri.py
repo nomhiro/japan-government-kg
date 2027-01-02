@@ -120,6 +120,17 @@ ALLOWED_EXTERNAL_HOSTS: frozenset[str] = frozenset({
     "cognitiveservices.azure.com",
     # 原本の定期取得の見張りが、ジョブの実行の状態を読む先(裁定B135)
     "management.azure.com",
+    # 補助金等の交付決定を公表している府省のサイト(裁定B144。`connectors/subsidies.py`)
+    "www.cao.go.jp",
+    "www.mof.go.jp",
+    "www.mext.go.jp",
+    "www.mhlw.go.jp",
+    "www.maff.go.jp",
+    "www.mlit.go.jp",
+    "www.cab.mlit.go.jp",
+    "www.env.go.jp",
+    "www.fsa.go.jp",
+    "www.cfa.go.jp",
 })
 
 # 絶対IRIの抜き出し。Turtleの `<...>`、YAMLの素の値、Pythonの文字列リテラル、

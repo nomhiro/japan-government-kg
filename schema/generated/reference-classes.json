@@ -1,15 +1,31 @@
 [
   {
+    "expected_class": "https://jgkg.norr-tech.com/def/org#Organization",
+    "path": "https://jgkg.norr-tech.com/def/budget#awardedTo"
+  },
+  {
     "expected_class": "https://jgkg.norr-tech.com/def/law#Law",
     "path": "https://jgkg.norr-tech.com/def/budget#basisLaw"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/budget#BudgetItem",
+    "path": "https://jgkg.norr-tech.com/def/budget#chargedTo"
   },
   {
     "expected_class": "https://jgkg.norr-tech.com/def/budget#ExpenditureBlock",
     "path": "https://jgkg.norr-tech.com/def/budget#fundedBy"
   },
   {
+    "expected_class": "https://jgkg.norr-tech.com/def/org#Organization",
+    "path": "https://jgkg.norr-tech.com/def/budget#grantingMinistry"
+  },
+  {
     "expected_class": "https://jgkg.norr-tech.com/def/budget#ExpenditureBlock",
     "path": "https://jgkg.norr-tech.com/def/budget#inBlock"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/budget#SubsidyDisclosure",
+    "path": "https://jgkg.norr-tech.com/def/budget#inDisclosure"
   },
   {
     "expected_class": "https://jgkg.norr-tech.com/def/org#Organization",
@@ -22,6 +38,14 @@
   {
     "expected_class": "https://jgkg.norr-tech.com/def/core#Agent",
     "path": "https://jgkg.norr-tech.com/def/budget#recipient"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/budget#SubsidyProgram",
+    "path": "https://jgkg.norr-tech.com/def/budget#underProgram"
+  },
+  {
+    "expected_class": "https://jgkg.norr-tech.com/def/budget#BudgetProject",
+    "path": "https://jgkg.norr-tech.com/def/budget#usedByProject"
   },
   {
     "expected_class": "https://jgkg.norr-tech.com/def/core#Agent",

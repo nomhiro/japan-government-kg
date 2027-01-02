@@ -133,6 +133,57 @@
             sh:path <https://jgkg.norr-tech.com/def/budget#project> ] ;
     sh:targetClass <https://jgkg.norr-tech.com/def/budget#AnnualBudget> .
 
+<https://jgkg.norr-tech.com/def/budget#BudgetItem> a sh:NodeShape ;
+    rdfs:label "歳出予算の科目" ;
+    rdfs:comment "交付決定の資料に書いてある、支出元の科目。府省・会計・項・目の名前の組で区別する。 項か目の一方しか書かない府省がある。label は目の名前、無ければ項の名前" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 6 ;
+            sh:path skos:prefLabel ],
+        [ sh:description "行政事業レビューで、同じ府省が同じ名前の科目を使っている事業。**この事業から補助金が 出たことを示す物ではない。** 1つの科目を複数の事業が使う"@ja ;
+            sh:name "同じ科目を使う事業(候補)" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#usedByProject> ],
+        [ sh:datatype xsd:string ;
+            sh:description "資料に書いてある会計と勘定の名前"@ja ;
+            sh:maxCount 1 ;
+            sh:name "会計" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#itemAccount> ],
+        [ sh:datatype xsd:string ;
+            sh:description "歳出予算の科目の「項」の名前。資料に無ければ持たない"@ja ;
+            sh:maxCount 1 ;
+            sh:name "項" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#itemKou> ],
+        [ sh:description "交付決定を公表した府省"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "公表した府省" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#grantingMinistry> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:datatype xsd:string ;
+            sh:description "歳出予算の科目の「目」の名前。資料に無ければ持たない"@ja ;
+            sh:maxCount 1 ;
+            sh:name "目" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#itemMoku> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/budget#BudgetItem> .
+
 <https://jgkg.norr-tech.com/def/budget#BudgetProject> a sh:NodeShape ;
     rdfs:label "予算事業" ;
     rdfs:comment "行政事業レビュー(RS)の予算事業。projectIdとfiscalYearの組で同一性を持つ (URIも両方を材料にする。上記projectIdのdocstring参照)" ;
@@ -390,6 +441,170 @@
             sh:path <https://jgkg.norr-tech.com/def/budget#project> ] ;
     sh:targetClass <https://jgkg.norr-tech.com/def/budget#IndirectCost> .
 
+<https://jgkg.norr-tech.com/def/budget#SubsidyAward> a sh:NodeShape ;
+    rdfs:label "補助金等の交付決定" ;
+    rdfs:comment "府省が公表した、補助金等の交付決定の1行(裁定B144)。原本に決定のIDは無い。同じ行が 続けて公表される限りURIは変わらないが、府省が金額などを直すと新しいURIになる。 固有の名前を持たないので、label は付けない。金額は `awardAmount` に持ち、 `amount_jpy` は使わない" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 9 ;
+            sh:path skos:prefLabel ],
+        [ sh:datatype xsd:integer ;
+            sh:description "金額(円)"@ja ;
+            sh:maxCount 1 ;
+            sh:name "金額(円)" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#amount_jpy> ],
+        [ sh:description "資料に書いてある、支出元の歳出予算の科目"@ja ;
+            sh:maxCount 1 ;
+            sh:name "予算科目" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#chargedTo> ],
+        [ sh:datatype xsd:integer ;
+            sh:description "変更の決定で、変更する前の交付決定額。資料に書いてある行だけが持つ"@ja ;
+            sh:maxCount 1 ;
+            sh:name "変更前の交付決定額(円)" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#amountBeforeChange> ],
+        [ sh:description "補助金等の交付先の法人。法人番号が正しく、法人番号公表サイトにある行だけを載せる。 番号の無い行は個人を含みうるので、件数だけを `rowsNotShown` に残す"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "交付先" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#awardedTo> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 8 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:datatype xsd:date ;
+            sh:description "交付を決定した日。資料に日付が無いか、2つ以上あるときは持たない"@ja ;
+            sh:maxCount 1 ;
+            sh:name "決定の日" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#decidedOn> ],
+        [ sh:description "この決定が載っていた公表資料"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "載っていた資料" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#inDisclosure> ],
+        [ sh:description "この決定で交付した補助金等"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "どの補助金か" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#underProgram> ],
+        [ sh:datatype xsd:integer ;
+            sh:description "公表資料に書いてある交付決定額。**合計してはいけない** — 変更の決定を、変更後の全額で もう1行載せる府省(厚生労働省など)と、減らした分だけをマイナスで載せる府省がある"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "交付決定額(円)" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#awardAmount> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/budget#SubsidyAward> .
+
+<https://jgkg.norr-tech.com/def/budget#SubsidyDisclosure> a sh:NodeShape ;
+    rdfs:label "交付決定の公表資料" ;
+    rdfs:comment "府省が公表した、交付決定の資料1つ。交付先が多いときは主な交付先だけを公表してよい 決まりなので、全部の決定が載っているとは限らない" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 7 ;
+            sh:path skos:prefLabel ],
+        [ sh:datatype xsd:string ;
+            sh:description "公表資料が対象にする年度と期。一覧ページの見出しとリンクの文字から読む"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "資料の対象期間" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#coveredPeriod> ],
+        [ sh:datatype xsd:integer ;
+            sh:description "公表資料が対象にする会計年度(西暦)。決定の日から求めた物ではない"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "資料の年度" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#awardFiscalYear> ],
+        [ sh:datatype xsd:integer ;
+            sh:description "公表資料にあった交付決定の行の数"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "資料にある行の数" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 4 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#rowsPublished> ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 6 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:description "交付決定を公表した府省"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "公表した府省" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#grantingMinistry> ],
+        [ sh:datatype xsd:string ;
+            sh:description "取得した公表資料のURL。府省が資料を差し替えると、後で変わることがある"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "資料のURL" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 3 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#sourceUrl> ],
+        [ sh:datatype xsd:integer ;
+            sh:description "法人番号が無い、正しくない、複数ある、または金額が無いため、載せていない行の数"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "載せていない行の数" ;
+            sh:nodeKind sh:Literal ;
+            sh:order 5 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#rowsNotShown> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/budget#SubsidyDisclosure> .
+
+<https://jgkg.norr-tech.com/def/budget#SubsidyProgram> a sh:NodeShape ;
+    rdfs:label "補助金等" ;
+    rdfs:comment "同じ府省が、同じ名前で公表した補助金等。名前は資料の「事業名」の表記をそのまま使う。 表記が違えば別の物になる。行政事業レビューの予算事業とは別の物である" ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "人間が読む名称"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:Literal ;
+            sh:order 2 ;
+            sh:path skos:prefLabel ],
+        [ sh:description "このリソースのURI"@ja ;
+            sh:maxCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:order 1 ;
+            sh:path <https://jgkg.norr-tech.com/def/core#id> ],
+        [ sh:description "交付決定を公表した府省"@ja ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "公表した府省" ;
+            sh:nodeKind sh:IRI ;
+            sh:order 0 ;
+            sh:path <https://jgkg.norr-tech.com/def/budget#grantingMinistry> ] ;
+    sh:targetClass <https://jgkg.norr-tech.com/def/budget#SubsidyProgram> .
+
 <https://jgkg.norr-tech.com/def/core#Agent> a sh:NodeShape ;
     rdfs:label "誰が(主体)" ;
     rdfs:comment "「誰が」の軸。行為の主体。組織と人の上位" ;
@@ -412,7 +627,7 @@
     rdfs:label "何について(主題)" ;
     rdfs:comment "「何について」の軸。主題・指標・制度手続きの上位" ;
     sh:closed true ;
-    sh:ignoredProperties ( rdf:type ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#grantingMinistry> <https://jgkg.norr-tech.com/def/budget#itemAccount> <https://jgkg.norr-tech.com/def/budget#itemKou> <https://jgkg.norr-tech.com/def/budget#itemMoku> <https://jgkg.norr-tech.com/def/budget#usedByProject> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -429,7 +644,7 @@
 <https://jgkg.norr-tech.com/def/core#Entity> a sh:NodeShape ;
     rdfs:comment "本KGが扱うすべての事物の基底" ;
     sh:closed false ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> <https://jgkg.norr-tech.com/def/core#amount_jpy> <https://jgkg.norr-tech.com/def/core#involves_agent> <https://jgkg.norr-tech.com/def/core#occurred_on> <https://jgkg.norr-tech.com/def/core#unresolvedFor> <https://jgkg.norr-tech.com/def/core#unresolved_key> <https://jgkg.norr-tech.com/def/core#unresolved_reason> <https://jgkg.norr-tech.com/def/core#unresolved_text> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> <https://jgkg.norr-tech.com/def/law#revisionStatus> <https://jgkg.norr-tech.com/def/org#abolitionDate> <https://jgkg.norr-tech.com/def/org#cityName> <https://jgkg.norr-tech.com/def/org#houjinBangou> <https://jgkg.norr-tech.com/def/org#ministryCode> <https://jgkg.norr-tech.com/def/org#organizationKindCode> <https://jgkg.norr-tech.com/def/org#prefectureName> <https://jgkg.norr-tech.com/def/org#succeededBy> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#amountBeforeChange> <https://jgkg.norr-tech.com/def/budget#awardAmount> <https://jgkg.norr-tech.com/def/budget#awardFiscalYear> <https://jgkg.norr-tech.com/def/budget#awardedTo> <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#chargedTo> <https://jgkg.norr-tech.com/def/budget#coveredPeriod> <https://jgkg.norr-tech.com/def/budget#decidedOn> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#grantingMinistry> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#inDisclosure> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#itemAccount> <https://jgkg.norr-tech.com/def/budget#itemKou> <https://jgkg.norr-tech.com/def/budget#itemMoku> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#rowsNotShown> <https://jgkg.norr-tech.com/def/budget#rowsPublished> <https://jgkg.norr-tech.com/def/budget#sourceUrl> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> <https://jgkg.norr-tech.com/def/budget#underProgram> <https://jgkg.norr-tech.com/def/budget#usedByProject> <https://jgkg.norr-tech.com/def/core#amount_jpy> <https://jgkg.norr-tech.com/def/core#involves_agent> <https://jgkg.norr-tech.com/def/core#occurred_on> <https://jgkg.norr-tech.com/def/core#unresolvedFor> <https://jgkg.norr-tech.com/def/core#unresolved_key> <https://jgkg.norr-tech.com/def/core#unresolved_reason> <https://jgkg.norr-tech.com/def/core#unresolved_text> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#amendmentEnforcementDate> <https://jgkg.norr-tech.com/def/law#amendmentLawNum> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> <https://jgkg.norr-tech.com/def/law#revisionStatus> <https://jgkg.norr-tech.com/def/org#abolitionDate> <https://jgkg.norr-tech.com/def/org#cityName> <https://jgkg.norr-tech.com/def/org#houjinBangou> <https://jgkg.norr-tech.com/def/org#ministryCode> <https://jgkg.norr-tech.com/def/org#organizationKindCode> <https://jgkg.norr-tech.com/def/org#prefectureName> <https://jgkg.norr-tech.com/def/org#succeededBy> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -477,7 +692,7 @@
     rdfs:label "いくらで(金額)" ;
     rdfs:comment "「いくらで」の軸。予算科目・支出の上位" ;
     sh:closed true ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#amountBeforeChange> <https://jgkg.norr-tech.com/def/budget#awardAmount> <https://jgkg.norr-tech.com/def/budget#awardedTo> <https://jgkg.norr-tech.com/def/budget#blockId> <https://jgkg.norr-tech.com/def/budget#budgetFiscalYear> <https://jgkg.norr-tech.com/def/budget#carriedOverFromPreviousYear> <https://jgkg.norr-tech.com/def/budget#carriedOverToNextYear> <https://jgkg.norr-tech.com/def/budget#chargedTo> <https://jgkg.norr-tech.com/def/budget#decidedOn> <https://jgkg.norr-tech.com/def/budget#executedAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#flowNote> <https://jgkg.norr-tech.com/def/budget#fundedBy> <https://jgkg.norr-tech.com/def/budget#inBlock> <https://jgkg.norr-tech.com/def/budget#inDisclosure> <https://jgkg.norr-tech.com/def/budget#initialBudget> <https://jgkg.norr-tech.com/def/budget#nextYearRequest> <https://jgkg.norr-tech.com/def/budget#paidByGovernment> <https://jgkg.norr-tech.com/def/budget#payeeCount> <https://jgkg.norr-tech.com/def/budget#payeeLabel> <https://jgkg.norr-tech.com/def/budget#project> <https://jgkg.norr-tech.com/def/budget#recipient> <https://jgkg.norr-tech.com/def/budget#recipientMatchCategory> <https://jgkg.norr-tech.com/def/budget#reserveFund> <https://jgkg.norr-tech.com/def/budget#role> <https://jgkg.norr-tech.com/def/budget#supplementaryBudget> <https://jgkg.norr-tech.com/def/budget#totalBudgetAvailable> <https://jgkg.norr-tech.com/def/budget#underProgram> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;
@@ -564,7 +779,7 @@
     rdfs:label "何を(法令・事業など)" ;
     rdfs:comment "「何を」の軸。法令・政策・事業・文書・司法判断の上位" ;
     sh:closed true ;
-    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> ) ;
+    sh:ignoredProperties ( rdf:type <https://jgkg.norr-tech.com/def/budget#awardFiscalYear> <https://jgkg.norr-tech.com/def/budget#basisLaw> <https://jgkg.norr-tech.com/def/budget#budgetAmount> <https://jgkg.norr-tech.com/def/budget#coveredPeriod> <https://jgkg.norr-tech.com/def/budget#fiscalYear> <https://jgkg.norr-tech.com/def/budget#grantingMinistry> <https://jgkg.norr-tech.com/def/budget#ministry> <https://jgkg.norr-tech.com/def/budget#projectId> <https://jgkg.norr-tech.com/def/budget#projectName> <https://jgkg.norr-tech.com/def/budget#rowsNotShown> <https://jgkg.norr-tech.com/def/budget#rowsPublished> <https://jgkg.norr-tech.com/def/budget#sourceUrl> <https://jgkg.norr-tech.com/def/law#abbrev> <https://jgkg.norr-tech.com/def/law#jurisdiction> <https://jgkg.norr-tech.com/def/law#lawId> <https://jgkg.norr-tech.com/def/law#lawNum> <https://jgkg.norr-tech.com/def/law#lawNumType> <https://jgkg.norr-tech.com/def/law#lawTitle> <https://jgkg.norr-tech.com/def/law#promulgationDate> <https://jgkg.norr-tech.com/def/law#repealStatus> ) ;
     sh:property [ sh:datatype rdf:langString ;
             sh:description "人間が読む名称"@ja ;
             sh:maxCount 1 ;

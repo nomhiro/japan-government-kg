@@ -11,10 +11,12 @@ import httpx
 import pytest
 from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
 from fake_box import Box, http_error, raw_row, ready_rows
+from fake_subsidies import book, number, row
 
 from jgkg import collect_public_sources as mod
-from jgkg import refresh
+from jgkg import collect_subsidies, refresh
 from jgkg.connectors import egov_law, houjin_bangou
+from jgkg.connectors import subsidies as subsidy_source
 
 NOW = datetime.datetime(2027, 3, 1, 21, 0, 5, tzinfo=datetime.UTC)  # 日本時間の3月2日
 TODAY, LAST_WEEK = "2027-03-02", "2027-02-23"
@@ -38,6 +40,11 @@ class World:
         self.zip: object = zipped("架空の会社")
         self.laws: object = [{"law_id": "架空1"}, {"law_id": "架空2"}]
         self.law_text: object = {"law_full_text": {"tag": "Law"}}
+        # 補助金の資料。府省 → {ファイル名: (リンクの文字, 中身)}
+        self.subsidies: dict[str, object] = {
+            "a": {"1.xlsx": ("令和7年度上半期", book(*[row(no=number(n)) for n in range(1, 11)]))},
+            "b": {"1.xlsx": ("令和7年度上半期", book(row(no=number(20))))},
+        }
         self.state = "Succeeded"  # 前の回が自分で終わったところ
         self.busy = 0  # startに409を返す回数
         self.result: str | None = "passed"  # 版づくりが置く印
@@ -84,6 +91,8 @@ class World:
         if request.url.host == "management.azure.com":
             return self._arm(request)
         self.seen.append(request.url.path)
+        if request.url.host.endswith(".subsidy.test"):
+            return self._subsidy(request.url)
         if str(request.url) == houjin_bangou.PAGE_URL:
             row = f'<dt>全国</dt><dd><a onclick="return doDownload({self.number});">zip</a></dd>'
             return httpx.Response(200, text=f"<h2>{houjin_bangou.SECTION}</h2>{row}")
@@ -95,6 +104,21 @@ class World:
             page = {"total_count": len(self.laws), "count": len(self.laws), "laws": self.laws}
             return httpx.Response(200, json=page)
         return self._give(self.laws)
+
+    def _subsidy(self, url: httpx.URL) -> httpx.Response:
+        files = self.subsidies[url.host.partition(".")[0]]
+        if not isinstance(files, dict):
+            return self._give(files)
+        if url.path == "/":
+            return httpx.Response(200, text="".join(f"<p><a href='{n}'>{t}</a></p>" for n, (t, _) in files.items()))
+        return self._give(files[url.path[1:]][1])
+
+    def subsidy_set(self) -> dict | None:
+        return refresh.latest_set(refresh.read_ledger(self.ledger), "subsidy-set")
+
+    def subsidy_index(self) -> list[dict]:
+        digest = self.subsidy_set()["files"]["index.json"]["sha256"]
+        return json.loads(self.raw.data[f"subsidy-awards/{digest}"])["files"]
 
     @staticmethod
     def _give(body) -> httpx.Response:
@@ -118,7 +142,7 @@ class World:
     def originals(self) -> list[tuple]:
         """ジョブが足した原本の行。"""
         rows = [json.loads(x) for n, b in self.ledger.data.items() if n[0] != "0" for x in b.decode().splitlines()]
-        return [(r["source"], r["fetched_on"], r["result"]) for r in rows if "source" in r]
+        return [(r["source"], r["fetched_on"], r["result"]) for r in rows if r.get("source") in refresh.RAW_ITEMS]
 
     def finish(self, state: str, inputs: dict, day: str) -> None:
         """前に作った版。"""
@@ -146,6 +170,12 @@ def world(monkeypatch) -> World:
     clock = types.SimpleNamespace(sleep=w.sleep, monotonic=lambda: w.clock)
     monkeypatch.setattr(mod, "time", clock)
     monkeypatch.setattr(egov_law, "PAGE_INTERVAL_SECONDS", 0)
+    monkeypatch.setattr(subsidy_source, "PAUSE_SECONDS", 0)
+    offices = tuple(
+        subsidy_source.Office(key, name, f"https://{key}.subsidy.test/", link="半期")
+        for key, name in (("a", "見本省"), ("b", "作例省"))
+    )
+    monkeypatch.setattr(collect_subsidies, "OFFICES", offices)
     w.add(*ready_rows(LAST_WEEK, raw=w.raw), {"kind": "rs-check", "checked_at": "2027-02-28T03:30:00Z", "ok": True})
     return w
 
@@ -170,7 +200,7 @@ def check(world: World, at: datetime.datetime, ok: bool = True) -> None:
 def test_new_originals_are_kept_and_a_release_is_built_from_them(world):
     result = world.go()
     assert result["problems"] == []
-    assert result["new"] == {"houjin-bangou": 1, "egov-law": 1, "egov-law-data": 1}
+    assert result["new"] == {"houjin-bangou": 1, "egov-law": 1, "egov-law-data": 1, "subsidy-awards": 2}
     assert world.originals() == [(s, TODAY, "uploaded") for s in refresh.RAW_ITEMS]
     row = next(r for r in world.ledger.rows() if r.get("source") == "houjin-bangou" and r["fetched_on"] == TODAY)
     assert world.raw.data[row["blob"]] == world.zip
@@ -180,6 +210,7 @@ def test_new_originals_are_kept_and_a_release_is_built_from_them(world):
     assert request["inputs"]["houjin-bangou"]["files"]["zenken.zip"]["sha256"] == row["sha256"]
     assert {s: x["fetched_on"] for s, x in request["inputs"].items()} == {
         "houjin-bangou": TODAY, "egov-law": TODAY, "egov-law-data": TODAY, "rs-system": LAST_WEEK,
+        "subsidy-awards": TODAY,
     }
     assert world.rows("refresh-run") == [result]
     assert result["build"] == RELEASE
@@ -235,7 +266,7 @@ def test_one_failure_does_not_hold_back_the_rest(world, what, body, problem):
     setattr(world, what, body)
     result = world.go()
     assert result["problems"] == [problem]
-    assert sum(result["new"].values()) == 2
+    assert sum(result["new"].values()) == 4
     assert result["build"] in (RELEASE, "2027-03-02-0601")  # 取り直した分だけ、依頼が遅くなる
     assert world.rows("refresh-run") == [result]
 
@@ -525,6 +556,81 @@ def azure(world, monkeypatch):
     return used
 
 
+# --- 補助金 ---
+
+
+def test_the_files_of_subsidies_are_kept_as_one_set(world):
+    summary = settled(world).go(week(1))
+    assert summary["new"]["subsidy-awards"] == 0  # 同じ中身なら、一式を書き足さない
+    assert len(world.rows("subsidy-set")) == 1
+    first = world.rows("refresh-run")[0]
+    assert first["new"]["subsidy-awards"] == 2
+    assert [(e["ministry"], e["fiscal_year"], e["period"], e["rows"]) for e in world.subsidy_index()] == [
+        ("見本省", 2025, "上半期", 10), ("作例省", 2025, "上半期", 1),
+    ]  # fmt: skip
+    request = refresh.latest_request(refresh.read_ledger(world.ledger))
+    assert len(request["inputs"]["subsidy-awards"]["files"]) == 3
+
+
+@pytest.mark.parametrize(("files", "problem"), [
+    (403, "HTTP 403"),
+    ({}, "PageChanged"),
+    ({"1.xlsx": ("令和7年度上半期", b"<html>")}, "Unreadable"),
+    ({"1.xlsx": ("令和7年度上半期", book(row()))}, "FewerRows"),
+])  # fmt: skip
+def test_the_last_files_are_used_when_an_office_cannot_be_read(world, files, problem):
+    before = settled(world).subsidy_index()
+    world.subsidies["a"] = files
+    world.subsidies["b"]["2.xlsx"] = ("令和7年度下半期", book(row(no=number(21))))
+    summary = world.go(week(1))
+    assert summary["problems"] == [f"subsidy-awards a: {problem}"]
+    after = world.subsidy_index()
+    assert [e for e in after if e["office"] == "a"] == [e for e in before if e["office"] == "a"]
+    assert sum(e["office"] == "b" for e in after) == 2
+
+
+def test_an_office_that_failed_the_first_time_is_left_out(world):
+    world.subsidies["a"] = 403
+    assert world.go()["problems"] == ["subsidy-awards a: HTTP 403"]
+    assert [e["office"] for e in world.subsidy_index()] == ["b"]
+
+
+def test_a_release_is_built_even_if_no_subsidy_can_be_read(world):
+    world.subsidies = {"a": 403, "b": 403}
+    summary = world.go()
+    assert (summary["build"], world.subsidy_set()) == (RELEASE, None)
+    assert summary["problems"] == ["subsidy-awards: NothingTaken"]
+
+
+def test_the_same_file_under_two_accounts_has_no_account(world):
+    body = book(row(account=None))
+    world.subsidies["b"] = {
+        "1.xlsx": ("令和7年度上半期", body), "2.xlsx": ("令和7年度上半期", body),
+    }  # fmt: skip
+    world.go()
+    [entry] = [e for e in world.subsidy_index() if e["office"] == "b"]
+    assert entry["account"] == ""
+
+
+@pytest.mark.parametrize(("title", "account"), [
+    ("一般会計(EXCEL : 21KB)", "一般会計"), ("食料安定供給特別会計(EXCEL：21KB)", "食料安定供給特別会計"),
+    ("上半期（4月から9月）", ""), ("EXCEL", ""), ("", ""),
+])  # fmt: skip
+def test_the_account_is_read_from_the_link(title, account):
+    assert collect_subsidies.account_in(title) == account
+
+
+def test_a_subsidy_file_removed_on_request_is_not_put_back(world):
+    settled(world)
+    [entry] = [e for e in world.subsidy_index() if e["office"] == "b"]
+    blob = f"subsidy-awards/{entry['file']}"
+    world.add({"action": "removed", "blob": blob})
+    del world.raw.data[blob]
+    assert world.go(week(1))["problems"] == ["subsidy-awards: removed on request"]
+    assert blob not in world.raw.data
+    assert [e["office"] for e in world.subsidy_index()] == ["a"]
+
+
 def test_the_output_has_only_counts_and_kinds(world, azure, monkeypatch, capsys):
     assert mod.main([], NOW) == 0
     assert azure == [{"client_id": "secret-name"}]
@@ -535,7 +641,7 @@ def test_the_output_has_only_counts_and_kinds(world, azure, monkeypatch, capsys)
     monkeypatch.setenv("BUILDER_ID", "")
     assert mod.main([]) == 1
     out = capsys.readouterr()
-    assert out.out.splitlines() == ["new 3, problems 0, build yes", "new 0, problems 2, build no"]
+    assert out.out.splitlines() == ["new 5, problems 0, build yes", "new 0, problems 2, build no"]
     assert out.err.splitlines() == ["stopped: HttpResponseError", "stopped: a setting is missing"]
     everything = out.out + out.err + json.dumps(world.rows("refresh-run"), ensure_ascii=False)
     assert "secret" not in everything

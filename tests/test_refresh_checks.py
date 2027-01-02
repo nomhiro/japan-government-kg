@@ -60,7 +60,22 @@ def test_the_counts_come_from_the_kg_itself(tmp_path):
         "initial_budget_by_year": {"2025": 100, "2026": 40},
         "laws": 1,
         "corporations": 2,
+        "awards": {},
     }
+
+
+def test_subsidies_are_counted_by_office_and_their_names_are_listed(tmp_path):
+    def award(year: int, n: str) -> str:
+        return _quad(f"subsidy-award/{year}/1000000000001/{n}", TYPE, f"<{BASE}/def/budget#SubsidyAward>", "subsidy-awards")
+
+    program = _quad("subsidy-program/1000000000001/x", LABEL, '"見本補助金"@ja', "subsidy-awards")
+    found = _read(tmp_path, [award(2025, "a"), award(2025, "a-2"), award(2026, "b"), program])
+    assert found.summary()["awards"] == {"2025/1000000000001": 2, "2026/1000000000001": 1}
+    assert found.strings == {("subsidy", "見本補助金")}
+
+
+def test_the_first_release_with_subsidies_is_not_a_loss():
+    assert refresh_checks.problems({**SUMMARY, "awards": {}}, SUMMARY, REPORT) == []
 
 
 SUMMARY = {
@@ -68,6 +83,7 @@ SUMMARY = {
     "initial_budget_by_year": {"2025": 5000, "2026": 5000},
     "laws": 1000,
     "corporations": 1000,
+    "awards": {"2025/1000000000001": 100},
 }
 
 
@@ -83,6 +99,7 @@ def _changed(key: str, value) -> dict:
 @pytest.mark.parametrize(("key", "value"), [
     ("projects_by_year", {"2025": 900}), ("projects_by_year", {"2027": 900}),
     ("projects_by_year", {"2026": 3000}), ("laws", 950), ("corporations", 2000),
+    ("awards", {"2025/1000000000001": 90}), ("awards", {"2026/1000000000001": 1}),
 ])  # fmt: skip
 def test_growth_and_small_losses_pass(key, value):
     assert refresh_checks.problems(SUMMARY, _changed(key, value), REPORT) == []
@@ -92,6 +109,7 @@ def test_growth_and_small_losses_pass(key, value):
     ("projects_by_year", {"2025": 899}, "2025年度の事業数"),
     ("initial_budget_by_year", {"2026": 4499}, "2026年度の当初予算"),
     ("laws", 949, "法令"), ("corporations", 949, "法人"),
+    ("awards", {"2025/1000000000001": 89}, "補助金の交付決定"),
 ])  # fmt: skip
 def test_a_large_loss_stops_the_release(key, value, word):
     (found,) = refresh_checks.problems(SUMMARY, _changed(key, value), REPORT)

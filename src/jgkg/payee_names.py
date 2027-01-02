@@ -33,6 +33,9 @@ from urllib.parse import quote
 #: 伏せた名前の代わりに置く文字列。
 WITHHELD = "（名前は公開していません）"
 
+#: 補助金の交付決定のグラフ(裁定B144)。
+SUBSIDY_GRAPH = "/graph/subsidy-awards"
+
 # 「﨑」や「𠮷」のような、基本の範囲の外の漢字も氏名に使われる
 _KANJI = "一-鿿々ヶ〆\u3400-\u4dbf\uf900-\ufaff\U00020000-\U0003ffff"
 _JA = _KANJI + "ぁ-んァ-ヶー"
@@ -615,6 +618,7 @@ class _Plan:
     project_of: dict[str, str] = field(default_factory=dict)
     report: WithholdReport = field(default_factory=WithholdReport)
     withheld: set[str] = field(default_factory=set)
+    requested: frozenset[str] = frozenset()
 
 
 def parse_requested(text: str) -> frozenset[str]:
@@ -635,7 +639,8 @@ def requested_names() -> frozenset[str]:
 def _plan(path: Path) -> _Plan:
     nodes: dict[str, dict[str, str]] = defaultdict(dict)
     organizations: dict[str, str] = {}
-    municipalities: set[str] = set()
+    city_of: dict[str, str] = {}
+    city_names: set[str] = set()
     for _, quad in _quads(path):
         if quad is None:
             continue
@@ -647,11 +652,10 @@ def _plan(path: Path) -> _Plan:
             text = _unescape(m.group(1))
             if term == "prefLabel":
                 organizations[s] = text
+            elif "/graph/houjin-bangou/" in g:
+                city_names.add(text)
             else:
-                # 「見本郡見本町」「見本市見本区」の形なので、町と市も名前として使う
-                municipalities |= {text, text.split("郡")[-1]}
-                if m := re.fullmatch(r"(.+市).+区", text):
-                    municipalities.add(m.group(1))
+                city_of[s] = text
         elif "/graph/rs-system" in g:
             if term == "type":
                 nodes[s]["type"] = _term(o.rstrip(">"))
@@ -659,10 +663,18 @@ def _plan(path: Path) -> _Plan:
                 nodes[s][term] = o
             elif term in ("prefLabel", "unresolved_text") and (m := _LITERAL.match(o)):
                 nodes[s]["label"] = _unescape(m.group(1))
-    towns = frozenset(m for m in municipalities if len(m) >= 2)
     # 会社の形を書き落とした社名。短い名前は人名と重なりうるので使わない
     # 支払先として参照された法人に限る(全法人を載せると、集合が大きくなりすぎる)
     paid = {n["recipient"] for n in nodes.values() if "recipient" in n}
+    # 市区町村の名前も、国の事業の支払先の物だけを使う。補助金の交付先(裁定B144)を足しても、
+    # 支払先の名前の判定が変わらないようにするため
+    municipalities: set[str] = set()
+    for city in city_names | {city_of[o] for o in paid if o in city_of}:
+        # 「見本郡見本町」「見本市見本区」の形なので、町と市も名前として使う
+        municipalities |= {city, city.split("郡")[-1]}
+        if m := re.fullmatch(r"(.+市).+区", city):
+            municipalities.add(m.group(1))
+    towns = frozenset(m for m in municipalities if len(m) >= 2)
     companies = frozenset(
         c for c in (_core(organizations[o]) for o in paid if o in organizations) if len(c) >= 5
     )
@@ -675,7 +687,7 @@ def _plan(path: Path) -> _Plan:
             return False
         return judge(name, towns) or (core in companies and " " not in normalize(name))
 
-    plan = _Plan()
+    plan = _Plan(requested=requested)
     withheld: dict[str, set[str]] = defaultdict(set)
 
     def withhold_payee(s: str, label: str, project: str) -> None:
@@ -762,11 +774,24 @@ def _plan(path: Path) -> _Plan:
 def _rewrite(path: Path, plan: _Plan) -> Iterator[tuple[str, bool]]:
     written: set[str] = set()
     for line, quad in _quads(path):
-        if quad is None or "/graph/rs-system" not in quad[3]:
+        if quad is None or not any(graph in quad[3] for graph in ("/graph/rs-system", SUBSIDY_GRAPH)):
             yield line, False
             continue
         s, p, o, g = quad
         term = _term(p)
+        if SUBSIDY_GRAPH in g:
+            # 交付先の名前は、このグラフに無い。補助金と科目の名前に、求めで外す名前があれば伏せる
+            m = _LITERAL.match(o)
+            if m and plan.requested and not m.group(2).startswith("^^"):
+                text = _unescape(m.group(1))
+                core = _core(text)
+                if any(r in core for r in plan.requested):
+                    plan.withheld.add(text)
+                    plan.report.texts += 1
+                    yield f'{s} <{p}> "{_escape(WITHHELD)}"{m.group(2)} <{g}> .\n', True
+                    continue
+            yield line, False
+            continue
         new_o = plan.renamed.get(o, o)
         if (m := _LITERAL.match(o)) and term in _NAME_TERMS | _TEXT_TERMS:
             text = _unescape(m.group(1))

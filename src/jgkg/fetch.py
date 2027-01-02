@@ -72,12 +72,19 @@ def _reject_political_funds_via_source(
     )
 
 
+def _reject_subsidies_via_source(
+    fetched_on: object, year: object, url: object, rs_groups: object
+) -> object:
+    raise ValueError("subsidy-awards は jgkg.collect_public_sources が取得する(府省ごとの一覧から探すため)")
+
+
 # 取得対象の源とその関数を1箇所に集約する(dictから導出。個々の`if`分岐に
 # ちりばめない)。source_idがここに無ければ「登録済みだがfetch未対応」を
 # 意味する(_reject_if_not_fetchable が local_path で先に弾かないかぎり、
 # それはこのモジュールの結線漏れであり利用者の入力ミスではない——区別する。
 # egov-law-dataは例外で、結線はあるが意図的に案内エラーを返す)。
 DISPATCH: dict[str, Callable[..., object]] = {
+    "subsidy-awards": _reject_subsidies_via_source,
     "egov-law": lambda fetched_on, year, url, rs_groups: egov_law.fetch(fetched_on),
     "egov-law-data": _reject_egov_law_data_via_source,
     "political-funds-reports": _reject_political_funds_via_source,

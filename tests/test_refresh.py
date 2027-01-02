@@ -66,6 +66,27 @@ def test_inputs_are_the_newest_of_each_source():
     assert {frozenset(f) for f in inputs["rs-system"]["files"].values()} == {frozenset({"sha256", "byte_size"})}
 
 
+def test_subsidies_and_the_table_of_items_are_used_only_when_they_are_there():
+    rows = ready_rows("2027-01-01")
+    base = refresh.latest_inputs(rows)
+    index = raw_row("subsidy-awards", "index.json", b"{}", "2027-01-08")
+    file = raw_row("subsidy-awards", "f" * 64, b"x", "2027-01-08")
+    whole = {"kind": "subsidy-set", "fetched_on": "2027-01-08", "files": {r["item"]: r for r in (index, file)}}
+    found = refresh.latest_inputs([*rows, index, file, whole])
+    assert set(found) - set(base) == {"subsidy-awards"}
+    assert refresh.rs_key(found) == refresh.rs_key(base)
+    with pytest.raises(refresh.NotReady):  # 一式の原本が1つ足りない
+        refresh.latest_inputs([*rows, index, whole])
+
+    tables = [raw_row("rs-system", item, b"t", "2027-01-01") for item in refresh.rs_extra_items([2025, 2026])]
+    rows[-1]["files"] |= {r["item"]: r for r in tables}
+    found = refresh.latest_inputs([*tables, *rows])
+    assert len(found["rs-system"]["files"]) == 12
+    # 予算科目の表だけが増えても、急いで版を作らない
+    assert refresh.rs_key(found) == refresh.rs_key(base)
+    assert refresh.input_key(found) != refresh.input_key(base)
+
+
 def test_two_different_originals_on_the_newest_day_stop():
     rows = ready_rows("2027-01-01")
     with pytest.raises(refresh.Ambiguous):

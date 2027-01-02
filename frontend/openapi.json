@@ -24,6 +24,53 @@
         "title": "AttributeValue",
         "type": "object"
       },
+      "AwardSummary": {
+        "additionalProperties": false,
+        "description": "補助金等の交付決定1件の中身(裁定B144)。\n\n**金額を合計してはいけない。** 変更の決定を、変更後の全額でもう1行載せる府省がある。",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "amount_before_change": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Before Change"
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "program": {
+            "$ref": "#/components/schemas/NamedLink"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/NamedLink"
+          }
+        },
+        "required": [
+          "amount",
+          "amount_before_change",
+          "decided_on",
+          "program",
+          "recipient"
+        ],
+        "title": "AwardSummary",
+        "type": "object"
+      },
       "BudgetAndExecution": {
         "additionalProperties": false,
         "description": "CQ14の1行。ある予算年度の内訳と執行。\n\n**`sheet_year`(レビューシート自体の年度)を持つ(修正ラウンド1で追加)。**\n`budget_fiscal_year`(=そのシートが語る予算年度)と組で一意になる——\n将来2枚目のレビューシートが取り込まれると、同じ`budget_fiscal_year`\nについて2行が現れうる(`queries/cq/cq14-budget-and-execution-by-year.rq`\nのヘッダ参照)。この2つを組で持つことで、利用者がその2行を区別できる。",
@@ -341,6 +388,14 @@
             "title": "Relationships Truncated",
             "type": "boolean"
           },
+          "subsidy_awards": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AwardSummary"
+            },
+            "default": {},
+            "title": "Subsidy Awards",
+            "type": "object"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -652,6 +707,32 @@
           "block_count"
         ],
         "title": "NaiveSumVsEntryOnly",
+        "type": "object"
+      },
+      "NamedLink": {
+        "additionalProperties": false,
+        "properties": {
+          "id_path": {
+            "title": "Id Path",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "required": [
+          "id_path",
+          "label"
+        ],
+        "title": "NamedLink",
         "type": "object"
       },
       "NeighborhoodResponse": {

@@ -1,5 +1,6 @@
 """URIの構築。設計書§4.2で固定したパターンをここだけで表現する。"""
 import datetime
+import hashlib
 import re
 from urllib.parse import quote
 
@@ -224,3 +225,52 @@ def graph_uri(source_id: str, fetched_on: datetime.date) -> str:
 
 def term_uri(module: str, term: str) -> str:
     return f"{_base()}/def/{quote(module, safe='')}#{term}"
+
+
+def _mark(*parts: str) -> str:
+    """値の組から作る16桁の印。区切りは、値に現れない改行にする。"""
+    if any("\n" in part for part in parts):
+        raise ValueError("印の材料に改行がある")
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def subsidy_program_uri(ministry_number: str, name: str) -> str:
+    """`budget:SubsidyProgram` のURI。名前は最大165文字あり、そのまま入れると長すぎるので印にする。"""
+    if not name:
+        raise ValueError("補助金の名前が空である")
+    return f"{_base()}/id/subsidy-program/{_number(ministry_number)}/{_mark(name)}"
+
+
+def subsidy_disclosure_uri(ministry_number: str, url: str) -> str:
+    """`budget:SubsidyDisclosure`(公表資料1つ)のURI。"""
+    if not url:
+        raise ValueError("資料のURLが空である")
+    return f"{_base()}/id/subsidy-disclosure/{_number(ministry_number)}/{_mark(url)}"
+
+
+def budget_item_uri(ministry_number: str, account: str, kou: str, moku: str) -> str:
+    """`budget:BudgetItem` のURI。項と目の一方は空でよい。"""
+    if not kou and not moku:
+        raise ValueError("項も目も空である")
+    return f"{_base()}/id/budget-item/{_number(ministry_number)}/{_mark(account, kou, moku)}"
+
+
+def subsidy_award_uri(
+    fiscal_year: int, ministry_number: str, parts: tuple[str, ...], occurrence: int = 1
+) -> str:
+    """`budget:SubsidyAward` のURI(裁定B144)。
+
+    原本に決定のIDは無い。行番号は、府省が行を足すとずれる。そこで、行の中身(`parts`)から
+    印を作る。全く同じ中身の行が2つ以上あるときは、`occurrence` が2つ目から `-2`、`-3` になる。
+    府省が金額などを直した行は、別のURIになる。**`parts` の順と書き方を変えると、全部のURIが変わる。**
+    """
+    if occurrence < 1:
+        raise ValueError("occurrence は1から数える")
+    suffix = f"-{occurrence}" if occurrence > 1 else ""
+    return f"{_base()}/id/subsidy-award/{fiscal_year}/{_number(ministry_number)}/{_mark(*parts)}{suffix}"
+
+
+def _number(houjin_bangou: str) -> str:
+    if not HOUJIN_BANGOU_RE.match(houjin_bangou):
+        raise ValueError(f"法人番号は13桁の数字である必要がある: {houjin_bangou!r}")
+    return houjin_bangou

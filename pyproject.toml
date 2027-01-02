@@ -15,6 +15,7 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.34",
     "azure-identity>=1.25.3",
+    "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +30,7 @@ collector = [
     "azure-identity>=1.25.3",
     "azure-storage-blob>=12.24",
     "httpx>=0.28",
+    "openpyxl>=3.1",
     "pydantic-settings>=2.7",
 ]
 

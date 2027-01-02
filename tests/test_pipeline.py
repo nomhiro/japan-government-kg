@@ -1333,6 +1333,58 @@ def test_run_payees_scope_writes_a_distinctly_named_graph_with_only_recipient_co
     }, "支出先ではない厚生労働省がhoujin-bangou-payeesグラフに入っている"
 
 
+def test_subsidies_are_added_with_the_corporations_that_received_them(houjin_with_a_company, tmp_path):
+    """交付先の法人も台帳から読み、交付決定を別のグラフに載せること(裁定B144)。"""
+    import hashlib
+    import json
+
+    from fake_subsidies import book, number, row
+    from rdflib import RDF, Dataset, URIRef
+
+    from jgkg import lake, uris
+
+    _rs_snapshot_with_one_recipient()
+    plain = pipeline.run(
+        {"houjin-bangou": DAY, "rs-system": DAY}, tmp_path / "plain",
+        include_all_corporations=True, corporations_scope="payees",
+    )
+    assert plain.subsidies is None
+
+    body = book(row(no=KOUSEIROUDOU_BANGOU), row(no=number(5)), row(no="なし"))
+    name = hashlib.sha256(body).hexdigest()
+    entry = {"file": name, "ministry": "厚生労働省", "fiscal_year": 2025, "period": "上半期",
+             "url": "https://example.test/1.xlsx", "account": ""}  # fmt: skip
+    lake.save("subsidy-awards", DAY, name, body)
+    lake.save("subsidy-awards", DAY, "index.json", json.dumps({"files": [entry]}).encode())
+    report = pipeline.run(
+        {"houjin-bangou": DAY, "rs-system": DAY, "subsidy-awards": DAY}, tmp_path / "out",
+        include_all_corporations=True, corporations_scope="payees",
+    )
+
+    assert report.subsidies["awards"] == 1
+    assert report.subsidies["not_shown_not_registered"] == 1
+    assert report.corporations_all == plain.corporations_all + 1
+    assert report.reference_violations == []
+    graph = uris.graph_uri("subsidy-awards", DAY)
+    assert graph in report.graphs
+    assert report.sources["subsidy-awards"] == DAY.isoformat()
+    assert not (tmp_path / "out" / "subsidy-awards.nq").exists()
+
+    def lines(folder: str) -> set[str]:
+        text = (tmp_path / folder / "kg.nq").read_text(encoding="utf-8")
+        return {line for line in text.splitlines() if "/graph/rs-system" in line}
+
+    assert lines("plain") == lines("out")  # 行政事業レビューの部分は、1行も変わらない
+    ds = Dataset(default_union=True)
+    ds.parse(tmp_path / "out" / "kg.nq", format="nquads")
+    [award] = ds.subjects(RDF.type, URIRef(uris.term_uri("budget", "SubsidyAward")))
+    for predicate in ("awardedTo", "underProgram", "inDisclosure", "chargedTo"):
+        [target] = ds.objects(award, URIRef(uris.term_uri("budget", predicate)))
+        assert (target, RDF.type, None) in ds
+    # 出典は、資料のsha256を持つ
+    assert name in {str(o) for o in ds.objects(URIRef(graph), None)}
+
+
 def test_run_payees_scope_still_resolves_a_real_recipient_by_houjin_bangou(
     houjin_with_a_company, tmp_path,
 ):
