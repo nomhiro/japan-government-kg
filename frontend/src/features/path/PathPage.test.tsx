@@ -42,7 +42,7 @@ const START_ENTITY: EntityDetailResponse = {
   attributes: {},
   relationships: {},
   graphs: {},
-  incoming_totals: [],
+  incoming_totals: [], subsidy_awards: {},
   relationships_limit: 50,
   relationships_truncated: false,
 };

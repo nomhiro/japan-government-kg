@@ -166,7 +166,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
               判断の根拠には一次資料をご確認ください。
             </p>
             <p className="jg-xs jg-muted">
-              一次資料は、e-Gov法令検索、法人番号公表サイト、行政事業レビュー(RS)です。
+              一次資料は、e-Gov法令検索、法人番号公表サイト、行政事業レビュー(RS)などです。
             </p>
             <p className="jg-xs jg-muted">
               ライセンス: 公共データ利用規約(第1.0版)(PDL1.0)。編集・加工を行ったこと及びその主体の記載が必要です。

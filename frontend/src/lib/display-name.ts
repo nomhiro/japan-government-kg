@@ -17,6 +17,7 @@
 // この型で、**すべて同じ「表示名なし」として並んでいた**(2026-09-13実測)。
 // 年度はKGにあるのに、画面が使えていなかった。
 import type { components } from "../api/openapi-types";
+import { formatAmountRounded } from "../format";
 import { predicateLabel } from "../labels";
 
 type DescribingValue = components["schemas"]["DescribingValue"];
@@ -32,6 +33,10 @@ export interface Nameable {
 
 /** 見分けのための属性を「述語のラベル 値」にする。 */
 export function describingText(described: DescribingValue): string {
+  // 図では名前を途中で切る。桁の多い数のままだと、切れた所までの別の額に読める。
+  if (described.predicate === "awardAmount") {
+    return `${predicateLabel(described.predicate).replace("(円)", "")} ${formatAmountRounded(Number(described.value))}`;
+  }
   return `${predicateLabel(described.predicate)} ${described.value}`;
 }
 

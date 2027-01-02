@@ -1,5 +1,6 @@
 """自動の版づくりの検査。ネットワークにもAzureにも出ず、版づくりの道具は偽物に替える。"""
 import datetime
+import hashlib
 import importlib.util
 import json
 import signal
@@ -235,7 +236,28 @@ def _missing_source(world: World, inputs: dict) -> None:
     del inputs["egov-law-data"]
 
 
-@pytest.mark.parametrize("spoil", [_other_body, _odd_file_name, _missing_source])
+def _add_subsidies(world: World, inputs: dict, name: str = "") -> str:
+    bodies = {"index.json": b'{"files": []}'}
+    bodies[name or hashlib.sha256(b"x").hexdigest()] = b"x"
+    files = {n: {"sha256": hashlib.sha256(b).hexdigest(), "byte_size": len(b)} for n, b in bodies.items()}
+    world.raw.data |= {f"subsidy-awards/{f['sha256']}": bodies[n] for n, f in files.items()}
+    inputs["subsidy-awards"] = {"fetched_on": "2027-01-02", "files": files}
+    return list(files)[1]
+
+
+def test_a_request_with_subsidies_puts_them_in_the_lake(world):
+    request = world.request()
+    file = _add_subsidies(world, request["inputs"])
+    assert world.go(request)
+    assert "--source subsidy-awards=2027-01-02" in " ".join(world.commands[0])
+    assert {s.path.name for s in lake.list_snapshots("subsidy-awards")} == {"index.json", file}
+
+
+def _odd_subsidy_file(world: World, inputs: dict) -> None:
+    _add_subsidies(world, inputs, "../x")
+
+
+@pytest.mark.parametrize("spoil", [_other_body, _odd_file_name, _missing_source, _odd_subsidy_file])
 def test_originals_that_do_not_match_the_request_stop_the_build(world, spoil):
     request = world.request()
     spoil(world, request["inputs"])

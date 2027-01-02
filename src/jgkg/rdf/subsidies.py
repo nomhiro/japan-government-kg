@@ -11,11 +11,12 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import IO
 
-from rdflib import RDF, Literal, URIRef
+from rdflib import RDF, Graph, Literal, URIRef
 from rdflib.namespace import SKOS
 
 from jgkg import lake, uris
-from jgkg.connectors.subsidies import SOURCE_ID, plain
+from jgkg.connectors.subsidies import OFFICES, SOURCE_ID, plain
+from jgkg.rdf.provenance import provenance_graph
 from jgkg.rdf.stream_emit import _n3_line
 from jgkg.transform import subsidies as rows
 
@@ -26,12 +27,14 @@ INDEX = "index.json"
 class Document:
     """公表資料1つと、その中身。"""
 
+    office: str  # 公表しているサイトの略号(`connectors.subsidies.OFFICES`)。グラフをこれで分ける
     ministry: str
     fiscal_year: int
     period: str
     url: str
     account: str  # 資料の中に会計の欄が無い府省で、リンクの文字から読んだ会計
     reading: rows.Reading
+    sha256: str = ""
 
     @property
     def covered(self) -> str:
@@ -49,6 +52,11 @@ class Emitted:
     rows: int = 0
     not_shown: Counter[str] = field(default_factory=Counter)
 
+    def add(self, other: "Emitted") -> None:
+        for name in ("awards", "programs", "disclosures", "items", "rows"):
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+        self.not_shown += other.not_shown
+
     def counts(self) -> dict[str, int]:
         """報告に載せる件数。読んだ行と、載せた行と載せない行の合計が合わなければ止める。"""
         if self.rows != self.awards + sum(self.not_shown.values()):
@@ -60,22 +68,43 @@ class Emitted:
         }  # fmt: skip
 
 
-def load(fetched_on: datetime.date) -> tuple[list[Document], list[str]]:
-    """レイクに置いた一式を読む。(資料, 原本のsha256)。一覧に無いファイルは読まない。"""
+def load(fetched_on: datetime.date) -> list[Document]:
+    """レイクに置いた一式を読む。一覧に無いファイルは読まない。"""
     index = json.loads(lake.load(SOURCE_ID, fetched_on, INDEX))
-    documents, digests = [], []
+    documents = []
     for entry in index["files"]:
         snapshot = lake.find(SOURCE_ID, fetched_on, entry["file"])
         if snapshot is None:
             raise FileNotFoundError(f"補助金の資料がレイクに無い: {entry['file']}")
-        digests.append(snapshot.sha256)
         documents.append(Document(
-            ministry=entry["ministry"], fiscal_year=entry["fiscal_year"], period=entry["period"],
+            office=entry["office"], ministry=entry["ministry"], fiscal_year=entry["fiscal_year"], period=entry["period"],
             url=entry["url"], account=entry["account"], reading=rows.read(snapshot.path.read_bytes()),
+            sha256=snapshot.sha256,
         ))  # fmt: skip
     if not documents:
         raise ValueError("補助金の資料が1つも無い")
-    return documents, digests
+    return documents
+
+
+def by_office(documents: Iterable[Document]) -> dict[str, list[Document]]:
+    """公表しているサイトごとに分ける。出典(公表ページ)がサイトごとに違うため、グラフも分ける。"""
+    found: dict[str, list[Document]] = {}
+    for document in documents:
+        found.setdefault(document.office, []).append(document)
+    return dict(sorted(found.items()))
+
+
+def described(
+    office: str, documents: list[Document], fetched_on: datetime.date
+) -> tuple[str, Graph]:
+    """(そのサイトのグラフのURI, グラフについての記述)。"""
+    site = next(o for o in OFFICES if o.key == office)
+    page = site.page.format(wareki=max(d.fiscal_year for d in documents) - 2018)
+    graph_uri = uris.graph_uri(f"{SOURCE_ID}-{office}", fetched_on)
+    return graph_uri, provenance_graph(
+        graph_uri, SOURCE_ID, fetched_on, sha256=sorted({d.sha256 for d in documents}),
+        url=page, name=f"{site.ministry}が公表する補助金等の交付決定",
+    )
 
 
 def numbers(documents: Iterable[Document]) -> set[int]:

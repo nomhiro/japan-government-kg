@@ -651,7 +651,7 @@ def _subsidy_predicate_names() -> set[str]:
     body = book(
         [*row(), 800, "(項)見本費"], header=[*HEADER, "(改)交付決定額", "支出元項名称"],
     )
-    document = subsidies.Document("見本省", 2025, "上半期", "https://example.test/1.xlsx", "", read(body))
+    document = subsidies.Document("mhlw", "見本省", 2025, "上半期", "https://example.test/1.xlsx", "", read(body))
     out = io.StringIO()
     subsidies.emit(
         [document], {"見本省": number(900)}, lambda _: True, "https://example.test/g", out,

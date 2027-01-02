@@ -11,6 +11,7 @@ from rdflib import Dataset, URIRef
 
 from jgkg import uris, validate
 from jgkg.connectors import subsidies as source
+from jgkg.connectors.subsidies import OFFICES
 from jgkg.rdf import subsidies as rdf
 from jgkg.transform import subsidies as rows
 
@@ -163,7 +164,7 @@ def test_only_the_section_of_subsidies_is_read():
 
 
 def document(*lines: list, url="https://example.test/1.xlsx", period="上半期", account="") -> rdf.Document:
-    return rdf.Document("見本省", 2025, period, url, account, rows.read(book(*lines)))
+    return rdf.Document("mhlw", "見本省", 2025, period, url, account, rows.read(book(*lines)))
 
 
 def emitted(documents, tmp_path: Path, missing=(), **kwargs) -> tuple[rdf.Emitted, Dataset, Path]:
@@ -174,6 +175,24 @@ def emitted(documents, tmp_path: Path, missing=(), **kwargs) -> tuple[rdf.Emitte
     found = Dataset(default_union=True)
     found.parse(path, format="nquads")
     return done, found, path
+
+
+def test_each_site_has_its_own_graph_and_its_own_page_as_the_source():
+    day = datetime.date(2027, 1, 2)
+    some = [rdf.Document(o, "見本省", y, "上半期", "https://example.test/1", "", None, sha256=f"{o}{y}")
+            for o, y in (("mhlw", 2025), ("maff", 2025), ("maff", 2026))]  # fmt: skip
+    groups = rdf.by_office(some)
+    assert {o: len(ds) for o, ds in groups.items()} == {"maff": 2, "mhlw": 1}
+    graph, about = rdf.described("maff", groups["maff"], day)
+    assert graph == uris.graph_uri("subsidy-awards-maff", day)
+    found = {p.split("/")[-1].split("#")[-1]: {str(o) for o in about.objects(URIRef(graph), p)} for p in set(about.predicates())}
+    assert found["wasDerivedFrom"] == {"https://www.maff.go.jp/j/aid/kohu_kettei/kouhu_r08.html"}
+    assert found["source"] == {"農林水産省が公表する補助金等の交付決定"}
+    assert found["sourceSha256"] == {"maff2025", "maff2026"}
+    # どのサイトも、公表ページのURLを作れる
+    for office in OFFICES:
+        _, about = rdf.described(office.key, some[:1], day)
+        assert "{" not in "".join(map(str, about.objects()))
 
 
 def values(found: Dataset, predicate: str) -> list:
@@ -269,3 +288,9 @@ def table(tmp_path) -> Path:
 ])  # fmt: skip
 def test_projects_that_use_the_same_item(table, item, projects):
     assert rows.ProjectsByItem(table, {2025, 2026})(*item) == projects
+
+
+def test_the_offices_written_on_the_site_are_the_ones_we_read():
+    shown = Path("frontend/src/lib/subsidies.ts").read_text(encoding="utf-8").split("SUBSIDY_OFFICES = [")[1]
+    offices = [name for o in source.OFFICES for name in (o.ministry, o.other_ministry[1]) if name]
+    assert shown.split("]")[0].replace(chr(34), "").replace("\n", "").replace(" ", "").strip(",").split(",") == offices

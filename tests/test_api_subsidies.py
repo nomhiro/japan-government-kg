@@ -35,7 +35,7 @@ def tmp_env(tmp_path, monkeypatch):
 def _add_subsidies(kg: Dataset, folder: Path) -> None:
     lines = [row(no=COMPANY, amount=n) for n in range(100, 1000, 100)]
     documents = [
-        rdf.Document("見本省", year, "上半期", f"https://example.test/{year}.xlsx", "", rows.read(book(*some)))
+        rdf.Document("mhlw", "見本省", year, "上半期", f"https://example.test/{year}.xlsx", "", rows.read(book(*some)))
         for year, some in ((2024, lines[:1]), (2025, [*lines[1:], row(no=number(3), amount=5, day=None)]))
     ]  # fmt: skip
     graph = uris.graph_uri("subsidy-awards", DAY)

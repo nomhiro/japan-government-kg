@@ -28,6 +28,8 @@ def provenance_graph(
     sha256: str | Iterable[str] | None = None,
     recorded_on: datetime.date | None = None,
     parser_version: str = PARSER_VERSION,
+    url: str | None = None,
+    name: str | None = None,
 ) -> Graph:
     """指定した名前付きグラフについての記述を返す。
 
@@ -52,15 +54,18 @@ def provenance_graph(
     `recorded_on` は「取得日(`fetched_on` / `prov:generatedAtTime`)」とは別の
     概念で、取得の無いソース(手作りの参照表)だけが渡す(レビューMod①)。
     `fetched_on` の役割はこの追加の前後で変わらない。
+
+    `url` と `name` は、1つのソースが複数のサイトにまたがるとき(補助金等の交付決定)に、
+    そのグラフが読んだサイトの物を渡す。渡さなければ `sources.py` の登録値を使う。
     """
     src = get_source(source_id)
     core = _core_ns()
     g = Graph()
     subject = URIRef(graph_uri)
 
-    g.add((subject, PROV.wasDerivedFrom, URIRef(src.url)))
+    g.add((subject, PROV.wasDerivedFrom, URIRef(url or src.url)))
     g.add((subject, PROV.generatedAtTime, Literal(fetched_on, datatype=XSD.date)))
-    g.add((subject, DCTERMS.source, Literal(src.name)))
+    g.add((subject, DCTERMS.source, Literal(name or src.name)))
     g.add((subject, DCTERMS.license, URIRef(src.license_url)))
     g.add((subject, DCTERMS.rights, Literal(src.license)))
     g.add((subject, PROV.wasGeneratedBy, Literal(f"jgkg/{parser_version}")))

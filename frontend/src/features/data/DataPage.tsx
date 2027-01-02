@@ -7,6 +7,7 @@ import { Band, ErrorBox, Loading, Section } from "../../components/ui";
 import { typeLabel } from "../../labels";
 import { foldFreshness } from "../../lib/freshness";
 import { localNameFromIri } from "../../lib/overview-format";
+import { SUBSIDY_OFFICES } from "../../lib/subsidies";
 import "./data.css";
 
 const RELEASES_URL = "https://github.com/nomhiro/japan-government-kg/releases";
@@ -17,7 +18,7 @@ const ONTOLOGY_MODULES: readonly { path: string; label: string }[] = [
   { path: "/def/core", label: "core(6軸の基礎語彙)" },
   { path: "/def/law", label: "law(法令)" },
   { path: "/def/org", label: "org(府省・法人などの組織)" },
-  { path: "/def/budget", label: "budget(予算事業・支出)" },
+  { path: "/def/budget", label: "budget(予算事業・支出・補助金等)" },
   { path: "/def/all", label: "all(全モジュールの結合)" },
 ];
 
@@ -55,6 +56,9 @@ export function DataPage(): JSX.Element {
       .map((tc) => ({ localName: localNameFromIri(tc.type), count: tc.instance_count }))
       .sort((a, b) => b.count - a.count);
   }, [state]);
+
+  // 補助金等を含まない版のAPIが相手のときは、載せていると書かない。
+  const hasSubsidies = typeRows.some((r) => r.localName === "SubsidyAward");
 
   return (
     <Band reading>
@@ -207,6 +211,18 @@ export function DataPage(): JSX.Element {
               ))}
             </ul>
           </div>
+
+          {hasSubsidies ? (
+            <div className="jg-stack jg-stack--3">
+              <h3 className="jg-h3">補助金等の交付決定を載せている府省</h3>
+              <p>{SUBSIDY_OFFICES.join("、")}。</p>
+              <p className="jg-sm jg-ink2">
+                各府省のウェブサイトにある、2025年度からの公表資料を集めています。経済産業省、外務省、法務省、防衛省など、
+                ほかの府省の分はありません。資料に主な交付先だけを書く府省もあります。法人番号の無い交付先は載せず、
+                件数だけを資料ごとに残しています。このサイトに無いことは、交付が無かったことを意味しません。
+              </p>
+            </div>
+          ) : null}
 
           <div className="jg-stack jg-stack--3">
             <h3 className="jg-h3">型ごとの件数</h3>

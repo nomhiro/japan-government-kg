@@ -316,11 +316,92 @@ describe("EntityPage(組織・法令・支出・汎用: 型分岐の配線を確
       relationships: {},
       graphs,
       incoming_totals: [],
+      subsidy_awards: {},
       relationships_limit: 50,
       relationships_truncated: false,
       ...overrides,
     };
   }
+
+  function awards(predicate: string, ...amounts: number[]): Partial<EntityDetailResponse> {
+    const ids = amounts.map((n) => `subsidy-award/${n < 0 ? 2025 : 2026}/1/${n}`);
+    return {
+      relationships: {
+        SubsidyAward: ids.map((id) => ({
+          predicate, direction: "incoming", graph: "g/1",
+          related: { id: `https://example.jp/id/${id}`, id_path: id, type: "SubsidyAward", label: null, described_by: null },
+        })),
+      },
+      subsidy_awards: Object.fromEntries(ids.map((id, i) => [`https://example.jp/id/${id}`, {
+        amount: amounts[i]!, amount_before_change: i === 0 ? 7000 : null, decided_on: i === 0 ? "2026-04-01" : null,
+        program: { id_path: "subsidy-program/1/a", label: "見本補助金" },
+        recipient: { id_path: "org/1", label: "見本協会" },
+      }])),
+      incoming_totals: [{ predicate, type: "SubsidyAward", total: amounts.length + 40 }],
+    };
+  }
+
+  it("Organization: 交付決定を年度ごとの表にし、合計は出さない", async () => {
+    (entityDetail as Mock).mockResolvedValue(minimalEntity(awards("awardedTo", 5000, 3000, -2000)));
+    render(<EntityPage idPath="x" />);
+    expect(await screen.findByText("補助金等の交付決定")).toBeTruthy();
+    expect(screen.getByText("全43件のうち3件")).toBeTruthy();
+    const [first, second] = screen.getAllByRole("table").filter((t) => t.className.includes("entity-awards"));
+    expect(within(first!).getAllByRole("row").slice(1).map((r) => r.textContent)).toEqual([
+      "2026-04-015,000円変更前 7,000円見本補助金資料と科目",
+      "記載なし3,000円見本補助金資料と科目",
+    ]);
+    expect(within(second!).getByText("-2,000円")).toBeTruthy();
+    expect(screen.queryByText(/6,000円/)).toBeNull();
+    expect(screen.queryByText("その他の関係")).toBeNull();
+    await userEvent.click(within(first!).getAllByRole("link", { name: "見本補助金" })[0]!);
+    expect(location.hash).toBe("#/entity/subsidy-program/1/a");
+  });
+
+  it("交付決定の無い法人と、補助金等を知らない古いAPIでは、節を出さない", async () => {
+    const old = minimalEntity({});
+    delete (old as { subsidy_awards?: unknown }).subsidy_awards;
+    (entityDetail as Mock).mockResolvedValue(old);
+    render(<EntityPage idPath="x" />);
+    expect(await screen.findByText("受けた支出")).toBeTruthy();
+    expect(screen.queryByText("補助金等の交付決定")).toBeNull();
+  });
+
+  it("SubsidyProgram: 属性が無くても、府省への関係の出典を出す", async () => {
+    (entityDetail as Mock).mockResolvedValue(minimalEntity({
+      type: "SubsidyProgram", label: "見本補助金", attributes: {},
+      graphs: { "g/s": { graph: "g/s", source: "https://example.go.jp/list.html", fetched_on: "2027-01-02", license: "見本規約", available: true } },
+      relationships: { Ministry: [{
+        predicate: "grantingMinistry", direction: "outgoing", graph: "g/s",
+        related: { id: "https://example.jp/id/org/1", id_path: "org/1", type: "Ministry", label: "見本省", described_by: null },
+      }] },
+    }));
+    render(<EntityPage idPath="x" />);
+    expect((await screen.findByRole("link", { name: "example.go.jp" })).getAttribute("href")).toBe("https://example.go.jp/list.html");
+  });
+
+  it("BudgetItem: 事業は候補と書き、SubsidyDisclosure: 載せていない行の数と資料へのリンクを出す", async () => {
+    (entityDetail as Mock).mockResolvedValue(minimalEntity({
+      type: "BudgetItem",
+      relationships: { BudgetProject: [{
+        predicate: "usedByProject", direction: "outgoing", graph: "g/1",
+        related: { id: "https://example.jp/id/budget/2026/1", id_path: "budget/2026/1", type: "BudgetProject", label: "見本事業", described_by: null },
+      }] },
+    }));
+    const { unmount } = render(<EntityPage idPath="x" />);
+    expect(await screen.findByText("同じ科目を使う事業(候補)")).toBeTruthy();
+    expect(screen.getByText(/この事業から補助金が出たことを示すものではありません/)).toBeTruthy();
+    unmount();
+
+    const value = (v: string) => [{ value: v, graphs: ["g/1"] }];
+    (entityDetail as Mock).mockResolvedValue(minimalEntity({
+      type: "SubsidyDisclosure", label: null, described_by: { predicate: "coveredPeriod", value: "令和7年度上半期" },
+      attributes: { rowsPublished: value("1200"), rowsNotShown: value("30"), sourceUrl: value("https://example.jp/1.xlsx") },
+    }));
+    render(<EntityPage idPath="y" />);
+    expect(await screen.findByText("載せていない行")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "資料を開く" }).getAttribute("href")).toBe("https://example.jp/1.xlsx");
+  });
 
   it("Organization: 法人番号・受けた支出の表を描く", async () => {
     mockedEntityDetail.mockResolvedValue(

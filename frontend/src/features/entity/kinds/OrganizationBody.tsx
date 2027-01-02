@@ -10,6 +10,7 @@ import {
   omitRelationshipTypes,
   relationshipsOfType,
 } from "../entity-model";
+import { Awards } from "../Awards";
 import { Relationships } from "../Relationships";
 
 export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): JSX.Element {
@@ -20,7 +21,7 @@ export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): 
 
   const receipts = relationshipsOfType(entity, "Expenditure", { predicate: "recipient", direction: "incoming" });
   const receiptTotal = incomingTotal(entity, "Expenditure", "recipient");
-  const rest = omitRelationshipTypes(entity.relationships, ["Expenditure"]);
+  const rest = omitRelationshipTypes(entity.relationships, ["Expenditure", "SubsidyAward"]);
 
   return (
     <div className="jg-stack jg-stack--7">
@@ -35,6 +36,8 @@ export function OrganizationBody({ entity }: { entity: EntityDetailResponse }): 
           emptyLabel={emptyLabelFor(receiptTotal, "支出を受けた記録はありません。")}
         />
       </Section>
+
+      <Awards entity={entity} predicate="awardedTo" hide="recipient" />
 
       {Object.keys(rest).length > 0 ? (
         <Section title="その他の関係">

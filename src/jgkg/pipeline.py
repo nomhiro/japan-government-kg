@@ -1701,11 +1701,10 @@ def run(
     # 補助金の交付決定(裁定B144)。交付先の法人も、法人の台帳から読む範囲に入れる。
     # 台帳に無い版もあるので、無ければ何もしない
     subsidy_documents: list[subsidies.Document] = []
-    subsidy_sha256s: list[str] = []
     if subsidies.SOURCE_ID in fetched_on:
         if not include_all_corporations:
             raise ValueError("補助金を載せるには、法人グラフ(include_all_corporations)が要る")
-        subsidy_documents, subsidy_sha256s = subsidies.load(fetched_on[subsidies.SOURCE_ID])
+        subsidy_documents = subsidies.load(fetched_on[subsidies.SOURCE_ID])
         if payee_houjin_bangou is not None:
             payee_houjin_bangou |= subsidies.numbers(subsidy_documents)
 
@@ -2002,30 +2001,32 @@ def run(
             meta.add(triple)
 
     subsidy_report: subsidies.Emitted | None = None
-    subsidy_nq_path = out_dir / f"{subsidies.SOURCE_ID}.nq"
+    subsidy_graphs: dict[str, Path] = {}
     if subsidy_documents and corporations_all_quarantined == 0:
         assert stream_stats is not None and stream_stats.houjin_bangou_seen is not None
-        subsidy_date = fetched_on[subsidies.SOURCE_ID]
-        subsidy_graph_uri = uris.graph_uri(subsidies.SOURCE_ID, subsidy_date)
         project_class = URIRef(uris.term_uri("budget", "BudgetProject"))
         known_projects = {str(s) for s, *_ in ds.quads((None, RDF.type, project_class, None))}
         if carried_rs_graph is not None:
             known_projects |= {str(s) for s in carried_rs_graph.subjects(RDF.type, project_class)}
-        with subsidy_nq_path.open("w", encoding="utf-8", newline="\n") as f:
-            subsidy_report = subsidies.emit(
-                subsidy_documents, {m.name: m.houjin_bangou for m in ministries},
-                _houjin_bangou_exists_test(stream_stats.houjin_bangou_seen), subsidy_graph_uri, f,
-                _projects_by_item(rs_paths or {}, subsidy_documents, known_projects),
-            )
-        # 取った時に読めることは確かめてある。ここで通らないのはコードの誤りなので、隔離せずに止める
-        for r in validate.validate_stream(subsidy_nq_path, SHAPES_DIR, Path(settings.quarantine_dir)):
-            if not r.conforms:
-                raise ValueError(f"補助金のグラフがSHACLに通らない(違反{r.violation_count}件)")
+        used_by = _projects_by_item(rs_paths or {}, subsidy_documents, known_projects)
         meta = ds.graph(URIRef(f"{settings.base_uri}/graph/provenance"))
-        for triple in provenance_graph(
-            subsidy_graph_uri, subsidies.SOURCE_ID, subsidy_date, sha256=subsidy_sha256s
-        ):
-            meta.add(triple)
+        subsidy_report = subsidies.Emitted()
+        for office, of_office in subsidies.by_office(subsidy_documents).items():
+            graph_uri, description = subsidies.described(
+                office, of_office, fetched_on[subsidies.SOURCE_ID]
+            )
+            path = subsidy_graphs[graph_uri] = out_dir / f"{subsidies.SOURCE_ID}-{office}.nq"
+            with path.open("w", encoding="utf-8", newline="\n") as f:
+                subsidy_report.add(subsidies.emit(
+                    of_office, {m.name: m.houjin_bangou for m in ministries},
+                    _houjin_bangou_exists_test(stream_stats.houjin_bangou_seen), graph_uri, f, used_by,
+                ))  # fmt: skip
+            # 取った時に読めることは確かめてある。ここで通らないのはコードの誤りなので、隔離せずに止める
+            for r in validate.validate_stream(path, SHAPES_DIR, Path(settings.quarantine_dir)):
+                if not r.conforms:
+                    raise ValueError(f"補助金のグラフがSHACLに通らない(違反{r.violation_count}件)")
+            for triple in description:
+                meta.add(triple)
 
     results = validate.validate_dataset(ds, SHAPES_DIR)
     quarantined = [r for r in results if not r.conforms]
@@ -2122,13 +2123,13 @@ def run(
         # 中間ファイルは事実上の隔離物として残る(バッチ単位の違反レポートとは
         # 別に、入力全体を再現できる状態を保つ意味がある)
         all_corporations_nq_path.unlink()
-    if subsidy_report is not None:
+    for path in subsidy_graphs.values():
         with (
-            subsidy_nq_path.open("r", encoding="utf-8") as src,
+            path.open("r", encoding="utf-8") as src,
             (out_dir / "kg.nq").open("a", encoding="utf-8", newline="\n") as dst,
         ):
             shutil.copyfileobj(src, dst)
-        subsidy_nq_path.unlink()
+        path.unlink()
 
     # 裁定B128: 団体と確かめられない支払先名を外す。**kg.nqへの追記がすべて
     # 終わった後に当てる** —— 据え置いたグラフも法人の登録名も、ここで初めて揃う
@@ -2146,8 +2147,7 @@ def run(
         # `clean`(rdflib Dataset)には載っていないが、kg.nqには実際に
         # 追記されたグラフなので、manifestが渡す一覧に手動で足す
         surviving_graphs = sorted(surviving_graphs + [all_corporations_graph_uri])
-    if subsidy_report is not None:
-        surviving_graphs = sorted(surviving_graphs + [subsidy_graph_uri])
+    surviving_graphs = sorted([*surviving_graphs, *subsidy_graphs])
     # **成果物に残ったソースだけを sources に載せる。** グラフが隔離されたのに
     # 「このソースはこの日付のデータを含む」と書くと、manifest が嘘をつく
     # (`--allow-partial` で出荷したときに実際に起きる)。落ちたことは
@@ -2175,7 +2175,7 @@ def run(
     surviving_sources = {
         sid: d.isoformat()
         for sid, d in effective_source_dates.items()
-        if uris.graph_uri(sid, d) in surviving_graphs
+        if uris.graph_uri(sid, d) in surviving_graphs or (sid == subsidies.SOURCE_ID and subsidy_graphs)
     }
     quarantined_sources = sorted(set(effective_source_dates) - set(surviving_sources))
 

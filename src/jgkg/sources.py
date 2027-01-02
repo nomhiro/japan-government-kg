@@ -307,7 +307,8 @@ SOURCES["subsidy-awards"] = Source(
     frequency="ondemand",
     access="scrape",
     note="府省ごとのExcelとCSV。全体を並べた1つのページは無いので、url には公表の決まり(指針)を置く。"
-         "実際に読んだ資料のURLは、グラフの sourceUrl にある。",
+         "グラフは府省ごとに分け、出典にはその府省の公表ページを書く(rdf/subsidies.py の described)。"
+         "資料1つずつのURLは、グラフの sourceUrl にある。",
     expected_cadence_days=None,
     citation="出典：各府省ホームページ「補助金等の交付決定」",
 )
