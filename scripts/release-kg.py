@@ -39,8 +39,9 @@ NOTES = "RELEASE_NOTES.md"
 RULES = (".github/workflows", "src/jgkg/payee_names.py", "src/jgkg/reviewed_names.txt")
 BOT = "github-actions[bot]"
 APPROVED = "kg-release"  # 承認を待つ environment
-# 古い版を下書きに戻す前に、伏せた名前を探す手がかりになる。所有者は review-kg.py で見る
-NOT_IN_ISSUE = "names.was_shown_now_withheld"
+# was_shown_now_withheld は、古い版を下書きに戻す前に、伏せた名前を探す手がかりになる。所有者は
+# review-kg.py で見る。peak_memory_mb は件数ではない（置き場の report.json には残る）
+NOT_IN_ISSUE = {"names.was_shown_now_withheld", "peak_memory_mb"}
 PATHS = (
     "/overview",
     "/search?q=" + urllib.parse.quote("省"),
@@ -201,7 +202,7 @@ def counts(report: dict, prefix: str = "") -> Iterator[tuple[str, int | float]]:
         name = f"{prefix}{key}"
         if isinstance(value, dict):
             yield from counts(value, f"{name}.")
-        elif name != NOT_IN_ISSUE and type(value) in (int, float) and re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        elif name not in NOT_IN_ISSUE and type(value) in (int, float) and re.fullmatch(r"[A-Za-z0-9_.-]+", name):
             yield name, value
 
 

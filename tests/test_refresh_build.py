@@ -126,6 +126,7 @@ def test_every_part_reads_what_the_part_before_it_wrote(world, monkeypatch, tmp_
     monkeypatch.setattr(refresh_checks, "check", lambda out, withheld, *rest: (
         {"release": RELEASE, "kg": new.summary()}, refresh_checks.names(old, new, withheld)
     ))  # fmt: skip
+    monkeypatch.setattr(refresh_build, "_peak_memory_mb", lambda: 332)  # Linuxでだけ測れる。件数ではない
     assert world.go()
 
     release_kg = _script("release-kg.py")
