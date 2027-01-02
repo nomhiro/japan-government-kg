@@ -18,7 +18,7 @@ const ONTOLOGY_MODULES: readonly { path: string; label: string }[] = [
   { path: "/def/core", label: "core(6軸の基礎語彙)" },
   { path: "/def/law", label: "law(法令)" },
   { path: "/def/org", label: "org(府省・法人などの組織)" },
-  { path: "/def/budget", label: "budget(予算事業・支出・補助金等)" },
+  { path: "/def/budget", label: "budget(予算事業・支出など)" },
   { path: "/def/all", label: "all(全モジュールの結合)" },
 ];
 
@@ -95,7 +95,7 @@ export function DataPage(): JSX.Element {
                   {freshnessRows.map((row) => (
                     <tr key={`${row.sourceName}|${row.asOfDate}|${row.dateKind}`}>
                       <td>{row.sourceName}</td>
-                      <td className="jg-num">{row.asOfDate}</td>
+                      <td className="jg-num data-day">{row.asOfDate}</td>
                       <td>{row.dateKind}</td>
                     </tr>
                   ))}

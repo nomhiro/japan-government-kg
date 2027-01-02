@@ -1353,7 +1353,7 @@ def test_subsidies_are_added_with_the_corporations_that_received_them(houjin_wit
     body = book(row(no=KOUSEIROUDOU_BANGOU), row(no=number(5)), row(no="なし"))
     name = hashlib.sha256(body).hexdigest()
     entry = {"file": name, "office": "mhlw", "ministry": "厚生労働省", "fiscal_year": 2025, "period": "上半期",
-             "url": "https://example.test/1.xlsx", "account": ""}  # fmt: skip
+             "url": "https://example.test/1.xlsx", "account": "", "fetched_on": "2026-01-15"}  # fmt: skip
     lake.save("subsidy-awards", DAY, name, body)
     lake.save("subsidy-awards", DAY, "index.json", json.dumps({"files": [entry]}).encode())
     report = pipeline.run(
@@ -1382,6 +1382,7 @@ def test_subsidies_are_added_with_the_corporations_that_received_them(houjin_wit
         [target] = ds.objects(award, URIRef(uris.term_uri("budget", predicate)))
         assert (target, RDF.type, None) in ds
     # 出典は、資料のsha256と、その府省の公表ページを持つ
+    assert "2026-01-15" in {str(o) for o in ds.objects(URIRef(graph), None)}
     assert any("www.mhlw.go.jp" in str(o) for o in ds.objects(URIRef(graph), None))
     assert name in {str(o) for o in ds.objects(URIRef(graph), None)}
 

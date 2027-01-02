@@ -179,7 +179,7 @@ def emitted(documents, tmp_path: Path, missing=(), **kwargs) -> tuple[rdf.Emitte
 
 def test_each_site_has_its_own_graph_and_its_own_page_as_the_source():
     day = datetime.date(2027, 1, 2)
-    some = [rdf.Document(o, "見本省", y, "上半期", "https://example.test/1", "", None, sha256=f"{o}{y}")
+    some = [rdf.Document(o, "見本省", y, "上半期", "https://example.test/1", "", None, f"{o}{y}", datetime.date(y + 1, 1, 1))
             for o, y in (("mhlw", 2025), ("maff", 2025), ("maff", 2026))]  # fmt: skip
     groups = rdf.by_office(some)
     assert {o: len(ds) for o, ds in groups.items()} == {"maff": 2, "mhlw": 1}
@@ -187,8 +187,9 @@ def test_each_site_has_its_own_graph_and_its_own_page_as_the_source():
     assert graph == uris.graph_uri("subsidy-awards-maff", day)
     found = {p.split("/")[-1].split("#")[-1]: {str(o) for o in about.objects(URIRef(graph), p)} for p in set(about.predicates())}
     assert found["wasDerivedFrom"] == {"https://www.maff.go.jp/j/aid/kohu_kettei/kouhu_r08.html"}
-    assert found["source"] == {"農林水産省が公表する補助金等の交付決定"}
+    assert found["source"] == {"補助金等の交付決定(農林水産省)"}
     assert found["sourceSha256"] == {"maff2025", "maff2026"}
+    assert found["generatedAtTime"] == {"2027-01-01"}  # 一番新しい資料を取った日
     # どのサイトも、公表ページのURLを作れる
     for office in OFFICES:
         _, about = rdf.described(office.key, some[:1], day)

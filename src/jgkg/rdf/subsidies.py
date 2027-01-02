@@ -35,6 +35,7 @@ class Document:
     account: str  # 資料の中に会計の欄が無い府省で、リンクの文字から読んだ会計
     reading: rows.Reading
     sha256: str = ""
+    fetched_on: datetime.date | None = None  # この資料を初めて取った日。無ければ一式の日
 
     @property
     def covered(self) -> str:
@@ -79,7 +80,7 @@ def load(fetched_on: datetime.date) -> list[Document]:
         documents.append(Document(
             office=entry["office"], ministry=entry["ministry"], fiscal_year=entry["fiscal_year"], period=entry["period"],
             url=entry["url"], account=entry["account"], reading=rows.read(snapshot.path.read_bytes()),
-            sha256=snapshot.sha256,
+            sha256=snapshot.sha256, fetched_on=datetime.date.fromisoformat(entry["fetched_on"]),
         ))  # fmt: skip
     if not documents:
         raise ValueError("補助金の資料が1つも無い")
@@ -97,13 +98,17 @@ def by_office(documents: Iterable[Document]) -> dict[str, list[Document]]:
 def described(
     office: str, documents: list[Document], fetched_on: datetime.date
 ) -> tuple[str, Graph]:
-    """(そのサイトのグラフのURI, グラフについての記述)。"""
+    """(そのサイトのグラフのURI, グラフについての記述)。
+
+    取得日は、そのサイトで一番新しい資料を取った日にする。取れなかった府省は前の資料を使い続けるので、
+    一式の日を書くと、実際より新しく見える。
+    """
     site = next(o for o in OFFICES if o.key == office)
     page = site.page.format(wareki=max(d.fiscal_year for d in documents) - 2018)
     graph_uri = uris.graph_uri(f"{SOURCE_ID}-{office}", fetched_on)
     return graph_uri, provenance_graph(
-        graph_uri, SOURCE_ID, fetched_on, sha256=sorted({d.sha256 for d in documents}),
-        url=page, name=f"{site.ministry}が公表する補助金等の交付決定",
+        graph_uri, SOURCE_ID, max(d.fetched_on or fetched_on for d in documents), sha256=sorted({d.sha256 for d in documents}),
+        url=page, name=f"補助金等の交付決定({site.ministry})",
     )
 
 

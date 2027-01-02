@@ -68,6 +68,8 @@ def _entries(raw, last: dict | None) -> list[dict]:
 def _take_office(
     reader: Reader, office: Office, today, held: list[dict], bodies: dict[str, bytes]
 ) -> list[dict]:
+    # 前からある資料は、前に取った日のままにする。画面の「取得日」に使う
+    since = {e["file"]: e["fetched_on"] for e in held}
     found: dict[str, dict] = {}
     taken: dict[str, bytes] = {}
     for listed in reader.find(office, today):
@@ -82,7 +84,7 @@ def _take_office(
             "file": digest, "byte_size": len(body), "office": office.key,
             "ministry": listed.ministry, "fiscal_year": listed.fiscal_year, "period": listed.period,
             "title": listed.title, "url": listed.url, "account": account_in(listed.title),
-            "rows": read(body).rows,
+            "rows": read(body).rows, "fetched_on": since.get(digest, today.isoformat()),
         }  # fmt: skip
     now, then = _rows_by_year(found.values()), _rows_by_year(held)
     if any(now[year] < rows * ROWS_KEEP for year, rows in then.items()):

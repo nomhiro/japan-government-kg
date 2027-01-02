@@ -586,7 +586,10 @@ def test_the_last_files_are_used_when_an_office_cannot_be_read(world, files, pro
     assert summary["problems"] == [f"subsidy-awards a: {problem}"]
     after = world.subsidy_index()
     assert [e for e in after if e["office"] == "a"] == [e for e in before if e["office"] == "a"]
-    assert sum(e["office"] == "b" for e in after) == 2
+    # 前からある資料の取得日は、新しくしない
+    [old] = {e["fetched_on"] for e in before}
+    assert sorted(e["fetched_on"] for e in after if e["office"] == "b") == [old, world.subsidy_set()["fetched_on"]]
+    assert old < world.subsidy_set()["fetched_on"]
 
 
 def test_an_office_that_failed_the_first_time_is_left_out(world):

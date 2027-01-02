@@ -295,7 +295,7 @@ export function directionArrow(direction: Relationship["direction"]): "→" | "�
 const KIND_ONE_LINER: Readonly<Record<EntityKind, string>> = {
   ministry: "この機関が所管する予算事業を、グラフと一覧で確認できます。",
   project: "この予算事業の金額・所管府省・根拠法令・支出の流れを確認できます。",
-  organization: "この組織が支出や補助金等を受け取った記録を確認できます。",
+  organization: "この組織が国のお金を受け取った記録を確認できます。",
   law: "この法令の所管府省と、根拠として引く予算事業を確認できます。",
   expenditure: "この支出の金額・支払先・属する段を確認できます。",
   subsidy: "府省が公表した、補助金等の交付決定の記録を確認できます。",
