@@ -124,7 +124,7 @@ def test_every_part_reads_what_the_part_before_it_wrote(world, monkeypatch, tmp_
     assert collect_public_sources.request_build(world.ledger, "owner", "manual", inputs, now) == RELEASE
     old, new = refresh_checks.Contents(), refresh_checks.Contents(strings={("name", "見本の会社")})
     monkeypatch.setattr(refresh_checks, "check", lambda out, withheld, *rest: (
-        {"release": RELEASE, "kg": new.summary()}, refresh_checks.names(old, new, withheld)
+        {"release": RELEASE, "kg": new.summary(), "fuseki_memory_mb": 953}, refresh_checks.names(old, new, withheld)
     ))  # fmt: skip
     monkeypatch.setattr(refresh_build, "_peak_memory_mb", lambda: 332)  # Linuxでだけ測れる。件数ではない
     assert world.go()

@@ -39,9 +39,8 @@ NOTES = "RELEASE_NOTES.md"
 RULES = (".github/workflows", "src/jgkg/payee_names.py", "src/jgkg/reviewed_names.txt")
 BOT = "github-actions[bot]"
 APPROVED = "kg-release"  # 承認を待つ environment
-# was_shown_now_withheld は、古い版を下書きに戻す前に、伏せた名前を探す手がかりになる。所有者は
-# review-kg.py で見る。peak_memory_mb は件数ではない（置き場の report.json には残る）
-NOT_IN_ISSUE = {"names.was_shown_now_withheld", "peak_memory_mb"}
+# 古い版を下書きに戻す前に、伏せた名前を探す手がかりになる。所有者は review-kg.py で見る
+NOT_IN_ISSUE = "names.was_shown_now_withheld"
 PATHS = (
     "/overview",
     "/search?q=" + urllib.parse.quote("省"),
@@ -197,12 +196,17 @@ def pick(wanted: str) -> dict | None:
 
 
 def counts(report: dict, prefix: str = "") -> Iterator[tuple[str, int | float]]:
-    """Issueに出す件数の欄だけ。英数字でない鍵は、名前が混じりうるので出さない。"""
+    """Issueに出す件数の欄だけ。英数字でない鍵は、名前が混じりうるので出さない。
+
+    `_mb` で終わる欄はメモリの大きさで、件数ではないので出さない(置き場の report.json には残る)。
+    """
     for key, value in report.items():
         name = f"{prefix}{key}"
+        if name == NOT_IN_ISSUE or name.endswith("_mb"):
+            continue
         if isinstance(value, dict):
             yield from counts(value, f"{name}.")
-        elif name not in NOT_IN_ISSUE and type(value) in (int, float) and re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        elif type(value) in (int, float) and re.fullmatch(r"[A-Za-z0-9_.-]+", name):
             yield name, value
 
 

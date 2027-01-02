@@ -4,9 +4,13 @@
 # ローカルとの違いは、索引をdockerを使わずに作ることだけである(scripts/build.sh の
 # JGKG_NATIVE_JENA)。
 #
-# ビルドの例(レジストリの側で作る。commitした物だけを送る):
+# ビルドの例(手元で作る。commitした物だけを使う):
 #   git archive HEAD | tar -x -C <空のフォルダ>
-#   az acr build -r <レジストリ> -t <イメージの名前>:<commit> -f docker/builder.Dockerfile <そのフォルダ>
+#   docker build --platform linux/amd64 --provenance=false -f docker/builder.Dockerfile \
+#     -t <レジストリ>.azurecr.io/<イメージの名前>:<commit> <そのフォルダ>
+#   docker push <レジストリ>.azurecr.io/<イメージの名前>:<commit>
+# `az acr build` では作れない。新しいtarの呼び出しにレジストリの側が対応しておらず、
+# `Cannot open: Function not implemented` で止まる(2027-01-02に実測)。
 FROM eclipse-temurin:21-jre
 
 # 版を上げるときは、https://downloads.apache.org/jena/binaries/<ファイル名>.sha512 の値も替える
