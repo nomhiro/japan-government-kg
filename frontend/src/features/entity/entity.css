@@ -44,3 +44,10 @@
 .entity-graph-band {
   padding-block: var(--sp-6) var(--sp-5);
 }
+
+/* 補助金等の交付決定の表(Awards.tsx)。 */
+.entity-awards { min-width: 34rem; }
+.entity-awards__day, .entity-awards__more { white-space: nowrap; }
+.entity-awards__before { display: block; }
+.entity-awards th.jg-table__num { text-align: right; }
+.entity-awards__more { text-align: right; }

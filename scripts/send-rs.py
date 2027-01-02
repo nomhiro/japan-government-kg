@@ -3,8 +3,8 @@
 クラウドではなくPCで動かすのは、GitHub Actionsから取ると、ZIPのURLにHTMLが返ったためである
 (裁定B124)。登録は scripts/register-rs-task.ps1。認証は、所有者の `az login` を使う。
 
-- 見る年度は、台帳の一番新しい `rs-set` の年度。次の年度は、5種類ともZIPで出てから足す。
-- ETagが1本でも違えば、全年度の5種類を同じ日付で取り直し、全部を置いてから `rs-set` を書く。
+- 見る年度は、台帳の一番新しい `rs-set` の年度。次の年度は、6種類ともZIPで出てから足す。
+- ETagが1本でも違えば、全年度の6種類を同じ日付で取り直し、全部を置いてから `rs-set` を書く。
   中身が同じなら、前の取得日のまま、ETagだけを新しくした `rs-set` を書く。
 - 動いた回は、うまくいかなくても `rs-check` を1行書く。取得ジョブが、これでPCの生存を見る。
 
@@ -32,6 +32,7 @@ from jgkg.connectors import rs_system as rs
 from jgkg.originals import put, sha256
 
 WRITER = "rs-pc"
+GROUPS = refresh.RS_GROUPS + refresh.RS_EXTRA_GROUPS
 
 
 class CannotCheck(Exception):
@@ -45,7 +46,7 @@ class Removed(Exception):
 def fetch_etags(client: httpx.Client, year: int, interval: float) -> dict[str, str]:
     """配られているZIPの、ファイル名とETag。無いファイルにも、HTTP 200のHTMLが返る。"""
     etags = {}
-    for group in refresh.RS_GROUPS:
+    for group in GROUPS:
         time.sleep(interval)
         r = client.head(rs.url_for(group, year))
         if r.status_code not in (200, 404):
@@ -62,10 +63,10 @@ def _etag(r: httpx.Response) -> str:
 
 
 def fetch_all(client: httpx.Client, years: list[int], day: str, interval: float) -> list[tuple[dict, bytes]]:
-    """全年度の5種類の、台帳の行と中身。1本でも開けなければ例外にし、何も置かせない。"""
+    """全年度の6種類の、台帳の行と中身。1本でも開けなければ例外にし、何も置かせない。"""
     found = []
     for year in years:
-        for group in refresh.RS_GROUPS:
+        for group in GROUPS:
             time.sleep(interval)
             url = rs.url_for(group, year)
             r = client.get(url)
@@ -96,10 +97,10 @@ def send(raw, ledger, client: httpx.Client, now: datetime.datetime, interval: fl
     etags = {}
     for year in years:
         etags |= fetch_etags(client, year, interval)
-    if set(etags) != set(refresh.rs_items(years)):
+    if set(etags) != {*refresh.rs_items(years), *refresh.rs_extra_items(years)}:
         raise CannotCheck
     following = max(years) + 1
-    if len(fetch_etags(client, following, interval)) == len(refresh.RS_GROUPS):
+    if len(fetch_etags(client, following, interval)) == len(GROUPS):
         years = [*years, following]
     elif all(last["files"].get(item, {}).get("etag") == etag for item, etag in etags.items()):
         return False

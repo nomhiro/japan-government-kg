@@ -40,7 +40,7 @@ import { buildSearchGraph } from "./search-graph";
 import { loadNeighborhoods } from "./load-neighborhoods";
 import "./search.css";
 
-// 検索対象の型(`src/jgkg/api/queries.py`の`_SEARCHABLE_TYPES`と同じ6種)。
+// 検索対象の型(`src/jgkg/api/queries.py`の`_SEARCHABLE_TYPES`と同じ7種)。
 // APIはこの一覧自体を応答に含まないため、ここに固定する——表示名は必ず
 // `typeLabel`で引く(手書きの日本語対応表をここに作らない)。
 const SEARCHABLE_TYPE_NAMES = [
@@ -50,6 +50,7 @@ const SEARCHABLE_TYPE_NAMES = [
   "Organization",
   "Law",
   "BudgetProject",
+  "SubsidyProgram",
 ] as const;
 
 /**

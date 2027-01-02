@@ -563,6 +563,66 @@ class AnnualBudget(MonetaryItem):
     label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
 
 
+class SubsidyAward(MonetaryItem):
+    """
+    府省が公表した、補助金等の交付決定の1行(裁定B144)。原本に決定のIDは無い。同じ行が 続けて公表される限りURIは変わらないが、府省が金額などを直すと新しいURIになる。 固有の名前を持たないので、label は付けない。金額は `awardAmount` に持ち、 `amount_jpy` は使わない
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/budget', 'title': '補助金等の交付決定'})
+
+    underProgram: str = Field(default=..., title="どの補助金か", description="""この決定で交付した補助金等""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    awardedTo: str = Field(default=..., title="交付先", description="""補助金等の交付先の法人。法人番号が正しく、法人番号公表サイトにある行だけを載せる。 番号の無い行は個人を含みうるので、件数だけを `rowsNotShown` に残す""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    inDisclosure: str = Field(default=..., title="載っていた資料", description="""この決定が載っていた公表資料""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    awardAmount: int = Field(default=..., title="交付決定額(円)", description="""公表資料に書いてある交付決定額。**合計してはいけない** — 変更の決定を、変更後の全額で もう1行載せる府省(厚生労働省など)と、減らした分だけをマイナスで載せる府省がある""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    amountBeforeChange: Optional[int] = Field(default=None, title="変更前の交付決定額(円)", description="""変更の決定で、変更する前の交付決定額。資料に書いてある行だけが持つ""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    decidedOn: Optional[date] = Field(default=None, title="決定の日", description="""交付を決定した日。資料に日付が無いか、2つ以上あるときは持たない""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    chargedTo: Optional[str] = Field(default=None, title="予算科目", description="""資料に書いてある、支出元の歳出予算の科目""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyAward']} })
+    amount_jpy: Optional[int] = Field(default=None, title="金額(円)", description="""金額(円)""", json_schema_extra = { "linkml_meta": {'domain_of': ['MonetaryItem']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class SubsidyProgram(Work):
+    """
+    同じ府省が、同じ名前で公表した補助金等。名前は資料の「事業名」の表記をそのまま使う。 表記が違えば別の物になる。行政事業レビューの予算事業とは別の物である
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/budget', 'title': '補助金等'})
+
+    grantingMinistry: str = Field(default=..., title="公表した府省", description="""交付決定を公表した府省""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyProgram', 'SubsidyDisclosure', 'BudgetItem']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class SubsidyDisclosure(Work):
+    """
+    府省が公表した、交付決定の資料1つ。交付先が多いときは主な交付先だけを公表してよい 決まりなので、全部の決定が載っているとは限らない
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/budget', 'title': '交付決定の公表資料'})
+
+    grantingMinistry: str = Field(default=..., title="公表した府省", description="""交付決定を公表した府省""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyProgram', 'SubsidyDisclosure', 'BudgetItem']} })
+    awardFiscalYear: int = Field(default=..., title="資料の年度", description="""公表資料が対象にする会計年度(西暦)。決定の日から求めた物ではない""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyDisclosure']} })
+    coveredPeriod: str = Field(default=..., title="資料の対象期間", description="""公表資料が対象にする年度と期。一覧ページの見出しとリンクの文字から読む""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyDisclosure']} })
+    sourceUrl: str = Field(default=..., title="資料のURL", description="""取得した公表資料のURL。府省が資料を差し替えると、後で変わることがある""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyDisclosure']} })
+    rowsPublished: int = Field(default=..., title="資料にある行の数", description="""公表資料にあった交付決定の行の数""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyDisclosure']} })
+    rowsNotShown: int = Field(default=..., title="載せていない行の数", description="""法人番号が無い、正しくない、複数ある、または金額が無いため、載せていない行の数""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyDisclosure']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
+class BudgetItem(Concept):
+    """
+    交付決定の資料に書いてある、支出元の科目。府省・会計・項・目の名前の組で区別する。 項か目の一方しか書かない府省がある。label は目の名前、無ければ項の名前
+    """
+    linkml_meta: ClassVar[LinkMLMeta] = LinkMLMeta({'from_schema': 'https://jgkg.norr-tech.com/def/budget', 'title': '歳出予算の科目'})
+
+    grantingMinistry: str = Field(default=..., title="公表した府省", description="""交付決定を公表した府省""", json_schema_extra = { "linkml_meta": {'domain_of': ['SubsidyProgram', 'SubsidyDisclosure', 'BudgetItem']} })
+    itemAccount: Optional[str] = Field(default=None, title="会計", description="""資料に書いてある会計と勘定の名前""", json_schema_extra = { "linkml_meta": {'domain_of': ['BudgetItem']} })
+    itemKou: Optional[str] = Field(default=None, title="項", description="""歳出予算の科目の「項」の名前。資料に無ければ持たない""", json_schema_extra = { "linkml_meta": {'domain_of': ['BudgetItem']} })
+    itemMoku: Optional[str] = Field(default=None, title="目", description="""歳出予算の科目の「目」の名前。資料に無ければ持たない""", json_schema_extra = { "linkml_meta": {'domain_of': ['BudgetItem']} })
+    usedByProject: Optional[list[str]] = Field(default=None, title="同じ科目を使う事業(候補)", description="""行政事業レビューで、同じ府省が同じ名前の科目を使っている事業。**この事業から補助金が 出たことを示す物ではない。** 1つの科目を複数の事業が使う""", json_schema_extra = { "linkml_meta": {'domain_of': ['BudgetItem']} })
+    id: str = Field(default=..., description="""このリソースのURI""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity']} })
+    label: Optional[str] = Field(default=None, description="""人間が読む名称""", json_schema_extra = { "linkml_meta": {'domain_of': ['Entity'], 'slot_uri': 'skos:prefLabel'} })
+
+
 # Model rebuild
 # see https://pydantic-docs.helpmanual.io/usage/models/#rebuilding-a-model
 Entity.model_rebuild()
@@ -584,3 +644,7 @@ Expenditure.model_rebuild()
 ExpenditureBlock.model_rebuild()
 IndirectCost.model_rebuild()
 AnnualBudget.model_rebuild()
+SubsidyAward.model_rebuild()
+SubsidyProgram.model_rebuild()
+SubsidyDisclosure.model_rebuild()
+BudgetItem.model_rebuild()

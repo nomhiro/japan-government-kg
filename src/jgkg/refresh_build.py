@@ -29,6 +29,7 @@ from jgkg.serve import TARBALL_NAME
 RELEASE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-\d{4}")
 ALLOWED_ITEMS = {source: {item} for source, item in refresh.RAW_ITEMS.items()} | {
     refresh.RS_SOURCE: set(refresh.rs_items(range(2024, 2100)))
+    | set(refresh.rs_extra_items(range(2024, 2100)))
 }
 WITHHELD_NAMES = "withheld-names.txt"
 REPORT_NAME = "report.json"
@@ -63,11 +64,12 @@ def restore(raw, inputs: dict) -> None:
 
     台帳は複数の書き手が書けるので、源とファイル名は、決めた物のほかを断る。
     """
-    if set(inputs) != set(ALLOWED_ITEMS):
+    if set(inputs) - {refresh.SUBSIDY_SOURCE} != set(ALLOWED_ITEMS):
         raise ValueError("依頼の源がそろっていない")
     for source, group in inputs.items():
         day = datetime.date.fromisoformat(group["fetched_on"])
-        if not group["files"] or not set(group["files"]) <= ALLOWED_ITEMS[source]:
+        known = refresh.is_subsidy_item if source == refresh.SUBSIDY_SOURCE else ALLOWED_ITEMS[source].__contains__
+        if not group["files"] or not all(map(known, group["files"])):
             raise ValueError("依頼に知らないファイル名がある")
         for item, file in group["files"].items():
             body = raw.get_blob_client(f"{source}/{file['sha256']}").download_blob().readall()

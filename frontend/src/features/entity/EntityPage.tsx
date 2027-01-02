@@ -28,6 +28,7 @@ import { LawBody } from "./kinds/LawBody";
 import { MinistryBody } from "./kinds/MinistryBody";
 import { OrganizationBody } from "./kinds/OrganizationBody";
 import { ProjectBody } from "./kinds/ProjectBody";
+import { SubsidyBody } from "./kinds/SubsidyBody";
 import "./entity.css";
 import { displayName, displayNameWithYear } from "../../lib/display-name";
 
@@ -127,6 +128,9 @@ export function EntityPage({ idPath }: { idPath: string }): JSX.Element {
       break;
     case "expenditure":
       body = <ExpenditureBody entity={entity} />;
+      break;
+    case "subsidy":
+      body = <SubsidyBody entity={entity} />;
       break;
     default:
       body = <GenericBody entity={entity} />;

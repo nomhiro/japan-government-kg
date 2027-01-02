@@ -62,4 +62,21 @@ describe("DataPage", () => {
     await screen.findByRole("heading", { name: "ライセンス" });
     expect(screen.queryByRole("heading", { name: "データの時点" })).toBeNull();
   });
+
+  // 画面はmainへの取り込みで先に配信される。KGに補助金が入るまでは、載せていると書かない。
+  it("補助金等を載せている府省は、KGに交付決定があるときだけ書く", async () => {
+    const title = { name: "補助金等の交付決定を載せている府省" };
+    vi.stubGlobal("fetch", vi.fn(async () => fakeResponse(200, overviewFixture)));
+    render(<DataPage />);
+    await screen.findByRole("heading", { name: "型ごとの件数" });
+    expect(screen.queryByRole("heading", title)).toBeNull();
+    cleanup();
+
+    const [known] = overviewFixture.type_counts;
+    const award = { ...known!, type: known!.type.replace(/[^#]*$/, "SubsidyAward") };
+    const type_counts = [...overviewFixture.type_counts, award];
+    vi.stubGlobal("fetch", vi.fn(async () => fakeResponse(200, { ...overviewFixture, type_counts })));
+    render(<DataPage />);
+    expect(await screen.findByRole("heading", title)).toBeTruthy();
+  });
 });

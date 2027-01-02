@@ -380,3 +380,46 @@ def test_a_reviewed_payee_and_block_are_shown_without_a_corporate_number(tmp_pat
     out, report = _run(tmp_path, _exp(1, "年金受給者", payee_label=True), _block("A", "年金受給者"))
     assert WITHHELD not in out
     assert report.expenditures == report.blocks == 0
+
+
+# --- 補助金の交付決定(裁定B144) ---
+
+SUBSIDIES = f"<{BASE}/graph/subsidy-awards/2027-01-02>"
+
+
+def test_a_name_to_remove_is_removed_from_the_names_of_subsidies_too(tmp_path, monkeypatch):
+    requested = tmp_path / "names.txt"
+    requested.write_text("見本太郎\n", encoding="utf-8")
+    monkeypatch.setenv("JGKG_WITHHELD_NAMES_FILE", str(requested))
+    program = f"<{BASE}/id/subsidy-program/1/x>"
+    lines = [
+        f'{program} {LABEL} "見本太郎記念館補助金"@ja {SUBSIDIES} .',
+        f'<{BASE}/id/subsidy-program/1/y> {LABEL} "作例補助金"@ja {SUBSIDIES} .',
+        f'<{BASE}/id/subsidy-award/1> {_b("awardAmount")} "100"^^<http://www.w3.org/2001/XMLSchema#integer> {SUBSIDIES} .',
+    ]
+    path = tmp_path / "kg.nq"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    assert payee_names.count_exposed(path) == 1
+    record: set[str] = set()
+    payee_names.withhold(path, withheld=record)
+    assert record == {"見本太郎記念館補助金"}
+    after = path.read_text(encoding="utf-8").splitlines()
+    assert after == [f'{program} {LABEL} "{WITHHELD}"@ja {SUBSIDIES} .', *lines[1:]]
+    assert payee_names.count_exposed(path) == 0
+
+
+def test_towns_of_subsidy_receivers_do_not_change_what_is_shown(tmp_path):
+    """交付先の法人が増えても、国の事業の支払先の名前の判定は変わらない。"""
+    receiver, payment = f"<{BASE}/id/org/9>", f"<{BASE}/id/budget/2025/1/1>"
+    city = f"<{BASE}/def/org#cityName>"
+    lines = [
+        f"{payment} {TYPE} <{BASE}/def/budget#Expenditure> {RS} .",
+        f'{payment} {LABEL} "架空村"@ja {RS} .',
+    ]
+    extra = [f'{receiver} {LABEL} "株式会社作例"@ja {ORGS} .', f'{receiver} {city} "架空村"@ja {ORGS} .']
+    plans = []
+    for n, rows in enumerate((lines, lines + extra)):
+        path = tmp_path / f"{n}.nq"
+        path.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
+        plans.append(payee_names._plan(path).labels)
+    assert plans[0] == plans[1] == {payment: WITHHELD}

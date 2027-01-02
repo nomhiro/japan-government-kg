@@ -46,6 +46,8 @@ export const CONNECTING_TYPES: ReadonlySet<string> = new Set([
   "Law",
   "LawRevision",
   "BudgetProject",
+  "SubsidyProgram",
+  "BudgetItem",
   // 未解決参照は「特定できなかった根拠」であり、同じ文字列が複数の事業から
   // 参照される(実データで確認済み)。繋ぎうるので残す。
   "UnresolvedReference",

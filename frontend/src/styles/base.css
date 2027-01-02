@@ -93,7 +93,8 @@ button { font: inherit; color: inherit; }
 
 /* 表と図だけは、はみ出しを自前の横スクロールで受ける。
    ページ全体が横に伸びるのは許さない。 */
-.jg-scroll-x { overflow-x: auto; overscroll-behavior-x: contain; }
+/* position は、中の隠し文字(.jg-sr)が枠の外へ出て、ページ全体を横に広げないため。 */
+.jg-scroll-x { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
 
 /* --- 見出し ------------------------------------------------------------- */
 .jg-h1 { font-size: var(--fs-h1); letter-spacing: -0.015em; line-height: 1.25; }

@@ -17,5 +17,5 @@ RUN pip install --no-cache-dir --disable-pip-version-check uv==0.7.20 \
 COPY src ./src
 USER 1000
 # 足りない部品があれば、ここで止まる
-RUN ["/app/.venv/bin/python", "-c", "import jgkg.collect_political_funds, jgkg.collect_public_sources, azure.storage.blob, azure.identity"]
+RUN ["/app/.venv/bin/python", "-c", "import jgkg.collect_political_funds, jgkg.collect_public_sources, openpyxl, azure.storage.blob, azure.identity"]
 CMD ["/app/.venv/bin/python", "-m", "jgkg.collect_political_funds"]

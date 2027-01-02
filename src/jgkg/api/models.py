@@ -341,6 +341,25 @@ class PathResponse(_Envelope):
     undirected: bool
 
 
+class NamedLink(_Envelope):
+    id_path: str
+    label: str | None
+
+
+class AwardSummary(_Envelope):
+    """補助金等の交付決定1件の中身(裁定B144)。
+
+    **金額を合計してはいけない。** 変更の決定を、変更後の全額でもう1行載せる府省がある。
+    """
+
+    amount: int
+    #: 変更の決定で、資料に変更前の額がある行だけが持つ
+    amount_before_change: int | None
+    decided_on: str | None
+    program: NamedLink
+    recipient: NamedLink
+
+
 class EntityDetailResponse(_Envelope):
     id: str
     #: `EntityRef.id_path`と同じ導出規則・同じ理由(裁定B59)。
@@ -379,7 +398,11 @@ class EntityDetailResponse(_Envelope):
     #: 無い組がここにあれば「まだ取得していない」、ここにも無ければ「0件」。
     #: 消費者はこの2つを混ぜて「記録されていません」と書いてはならない
     incoming_totals: list[IncomingTotal]
-    #: 実際に採用された上限。**入ってくる関係にだけ効く**(裁定B121)。
+    #: `relationships` に出てくる交付決定(`SubsidyAward`)の完全IRI → その中身。
+    #: 交付決定は名前を持たない
+    subsidy_awards: dict[str, AwardSummary] = {}
+    #: 実際に採用された上限。**入ってくる関係にだけ効く**(裁定B121)。補助金等の関係は、
+    #: ほかの関係と分けて、同じ件数まで返す(裁定B144)。
     #: 出ていく関係(所管府省・根拠法令など)は、この上限では切らない
     relationships_limit: int
     #: **黙って切らない**(SearchResponse.truncatedと同じ理由)

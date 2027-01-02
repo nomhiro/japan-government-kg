@@ -335,6 +335,90 @@ slots:
       `carriedOverFromPreviousYear`と対応するはずだが、**事業単位では
       一致を仮定しない**(事業の分割・統合・終了があるため)。
 
+  # --- 補助金等の交付決定(裁定B144) ---
+  # **既存の recipient・ministry・fiscalYear・amount_jpy を使い回さない。** 型で絞らない
+  # 問い合わせに交付決定が混ざると、RSの支出と同じお金を二重に数える。
+  underProgram:
+    title: どの補助金か
+    required: true
+    range: SubsidyProgram
+    description: この決定で交付した補助金等
+  awardedTo:
+    title: 交付先
+    required: true
+    range: Organization
+    description: >-
+      補助金等の交付先の法人。法人番号が正しく、法人番号公表サイトにある行だけを載せる。
+      番号の無い行は個人を含みうるので、件数だけを `rowsNotShown` に残す
+  inDisclosure:
+    title: 載っていた資料
+    required: true
+    range: SubsidyDisclosure
+    description: この決定が載っていた公表資料
+  awardAmount:
+    title: 交付決定額(円)
+    required: true
+    range: integer
+    description: >-
+      公表資料に書いてある交付決定額。**合計してはいけない** — 変更の決定を、変更後の全額で
+      もう1行載せる府省(厚生労働省など)と、減らした分だけをマイナスで載せる府省がある
+  amountBeforeChange:
+    title: 変更前の交付決定額(円)
+    range: integer
+    description: 変更の決定で、変更する前の交付決定額。資料に書いてある行だけが持つ
+  decidedOn:
+    title: 決定の日
+    range: date
+    description: 交付を決定した日。資料に日付が無いか、2つ以上あるときは持たない
+  chargedTo:
+    title: 予算科目
+    range: BudgetItem
+    description: 資料に書いてある、支出元の歳出予算の科目
+  grantingMinistry:
+    title: 公表した府省
+    required: true
+    range: Organization
+    description: 交付決定を公表した府省
+  awardFiscalYear:
+    title: 資料の年度
+    required: true
+    range: integer
+    description: 公表資料が対象にする会計年度(西暦)。決定の日から求めた物ではない
+  coveredPeriod:
+    title: 資料の対象期間
+    required: true
+    description: 公表資料が対象にする年度と期。一覧ページの見出しとリンクの文字から読む
+  sourceUrl:
+    title: 資料のURL
+    required: true
+    description: 取得した公表資料のURL。府省が資料を差し替えると、後で変わることがある
+  rowsPublished:
+    title: 資料にある行の数
+    required: true
+    range: integer
+    description: 公表資料にあった交付決定の行の数
+  rowsNotShown:
+    title: 載せていない行の数
+    required: true
+    range: integer
+    description: 法人番号が無い、正しくない、複数ある、または金額が無いため、載せていない行の数
+  itemAccount:
+    title: 会計
+    description: 資料に書いてある会計と勘定の名前
+  itemKou:
+    title: 項
+    description: 歳出予算の科目の「項」の名前。資料に無ければ持たない
+  itemMoku:
+    title: 目
+    description: 歳出予算の科目の「目」の名前。資料に無ければ持たない
+  usedByProject:
+    title: 同じ科目を使う事業(候補)
+    range: BudgetProject
+    multivalued: true
+    description: >-
+      行政事業レビューで、同じ府省が同じ名前の科目を使っている事業。**この事業から補助金が
+      出たことを示す物ではない。** 1つの科目を複数の事業が使う
+
 enums:
   RecipientMatchCategoryEnum:
     description: >-
@@ -549,3 +633,39 @@ classes:
           この記録が載っている**レビューシート自体の年度**。
           対象の会計年度は`budgetFiscalYear`が持つ。2025年のシートは
           2021〜2025について語るので、この2つは一致しないのが普通である
+
+  SubsidyAward:
+    title: 補助金等の交付決定
+    is_a: MonetaryItem
+    description: >-
+      府省が公表した、補助金等の交付決定の1行(裁定B144)。原本に決定のIDは無い。同じ行が
+      続けて公表される限りURIは変わらないが、府省が金額などを直すと新しいURIになる。
+      固有の名前を持たないので、label は付けない。金額は `awardAmount` に持ち、
+      `amount_jpy` は使わない
+    slots: [underProgram, awardedTo, inDisclosure, awardAmount, amountBeforeChange,
+            decidedOn, chargedTo]
+
+  SubsidyProgram:
+    title: 補助金等
+    is_a: Work
+    description: >-
+      同じ府省が、同じ名前で公表した補助金等。名前は資料の「事業名」の表記をそのまま使う。
+      表記が違えば別の物になる。行政事業レビューの予算事業とは別の物である
+    slots: [grantingMinistry]
+
+  SubsidyDisclosure:
+    title: 交付決定の公表資料
+    is_a: Work
+    description: >-
+      府省が公表した、交付決定の資料1つ。交付先が多いときは主な交付先だけを公表してよい
+      決まりなので、全部の決定が載っているとは限らない
+    slots: [grantingMinistry, awardFiscalYear, coveredPeriod, sourceUrl, rowsPublished,
+            rowsNotShown]
+
+  BudgetItem:
+    title: 歳出予算の科目
+    is_a: Concept
+    description: >-
+      交付決定の資料に書いてある、支出元の科目。府省・会計・項・目の名前の組で区別する。
+      項か目の一方しか書かない府省がある。label は目の名前、無ければ項の名前
+    slots: [grantingMinistry, itemAccount, itemKou, itemMoku, usedByProject]

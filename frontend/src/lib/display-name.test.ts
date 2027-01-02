@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { budgetProjectKey, displayNameWithYear, newestSheetOnly } from "./display-name";
+import { budgetProjectKey, displayName, displayNameWithYear, newestSheetOnly } from "./display-name";
 
 const hit = (id_path: string, label = "架空の事業") => ({ id_path, label });
+
+describe("名前の無い記録", () => {
+  it("交付決定の額は、途中で切れても別の額に読めない短い形にする", () => {
+    const award = (value: string) => displayName({ label: null, described_by: { predicate: "awardAmount", value } });
+    expect(award("317302387")).toBe("交付決定額 3.2億円");
+    expect(award("-48000")).toBe("交付決定額 -5万円");
+    expect(displayName({ label: null, described_by: { predicate: "coveredPeriod", value: "令和7年度上半期" } }))
+      .toBe("資料の対象期間 令和7年度上半期");
+  });
+});
 
 describe("予算事業のレビューシート年度(裁定B137)", () => {
   it("事業そのものだけを年度の付く記録として読む(下にぶら下がる記録は対象外)", () => {

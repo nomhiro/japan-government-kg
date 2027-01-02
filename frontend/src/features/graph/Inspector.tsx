@@ -12,21 +12,9 @@ import { CloseButton } from "../map/MapParts";
 import type { PathEnd } from "../path/path-ends";
 import type { PlacedNode } from "./types";
 import { displayLabel } from "./graph-model";
+import { AMOUNT_PREDICATES } from "../entity/entity-model";
 
 /** 金額の述語は丸めて出し、正確な値を title と読み上げに添える(`Amount`)。 */
-const AMOUNT_PREDICATES = new Set([
-  "amount_jpy",
-  "budgetAmount",
-  "initialBudget",
-  "supplementaryBudget",
-  "carriedOverFromPreviousYear",
-  "reserveFund",
-  "totalBudgetAvailable",
-  "executedAmount",
-  "carriedOverToNextYear",
-  "nextYearRequest",
-]);
-
 function AttributeValueText({ predicate, value }: { predicate: string; value: string }): JSX.Element {
   if (AMOUNT_PREDICATES.has(predicate)) {
     const n = Number(value);

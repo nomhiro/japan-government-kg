@@ -23,7 +23,16 @@ from pathlib import Path
 import httpx
 
 from jgkg import build
-from jgkg.payee_names import _LITERAL, _NAME_TERMS, _TEXT_TERMS, WITHHELD, _quads, _term, _unescape
+from jgkg.payee_names import (
+    _LITERAL,
+    _NAME_TERMS,
+    _TEXT_TERMS,
+    SUBSIDY_GRAPH,
+    WITHHELD,
+    _quads,
+    _term,
+    _unescape,
+)
 from jgkg.pipeline import REPORT_NAME
 from jgkg.serve import DB_DIRNAME, stage_release
 
@@ -48,6 +57,7 @@ class Contents:
     projects: dict[str, int | None] = field(default_factory=dict)  # 事業 → 当初予算
     laws: int = 0
     corporations: int = 0
+    awards: Counter[str] = field(default_factory=Counter)  # 年度/府省の法人番号 → 交付決定の数
     strings: set[tuple[str, str]] = field(default_factory=set)
 
     def summary(self) -> dict:
@@ -61,6 +71,7 @@ class Contents:
             "initial_budget_by_year": dict(sorted(budget.items())),
             "laws": self.laws,
             "corporations": self.corporations,
+            "awards": dict(sorted(self.awards.items())),
         }
 
 
@@ -77,6 +88,10 @@ def read(nquads: Path) -> Contents:
                 found.projects.setdefault(m.group(1), None)
             found.laws += kind == "Law"
             found.corporations += "/graph/houjin-bangou" in g
+            if kind == "SubsidyAward":
+                found.awards["/".join(s.split("/")[-3:-1])] += 1
+        elif SUBSIDY_GRAPH in g and term == "prefLabel" and (literal := _LITERAL.match(o)):
+            found.strings.add(("subsidy", _unescape(literal.group(1))))
         elif "/graph/rs-system" in g and (literal := _LITERAL.match(o)):
             project = _PROJECT.fullmatch(s)
             if project and term == "budgetAmount":
@@ -103,6 +118,9 @@ def problems(old: dict, new: dict, report: dict) -> list[str]:
     for key, label in (("laws", "法令"), ("corporations", "法人")):
         if new[key] < old[key] * TOTAL_KEEPS:
             found.append(f"{label}の数が減った: {old[key]} → {new[key]}")
+    for group, count in old["awards"].items():
+        if new["awards"].get(group, 0) < count * YEAR_KEEPS:
+            found.append(f"補助金の交付決定が減った({group}): {count} → {new['awards'].get(group, 0)}")
     if report["budget_ministries_unresolved"] != 0:
         found.append("所管府省の分からない事業がある")
     if not report["budget_block_connection_read"] or not report["budget_blocks"]:

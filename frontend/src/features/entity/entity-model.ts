@@ -20,7 +20,7 @@ import {
 // 型からの表示分岐
 // ---------------------------------------------------------------------------
 
-export type EntityKind = "ministry" | "project" | "organization" | "law" | "expenditure" | "generic";
+export type EntityKind = "ministry" | "project" | "organization" | "law" | "expenditure" | "subsidy" | "generic";
 
 /**
  * `Ministry`/`GovernmentOrgan`/`AbolishedGovernmentOrgan`は同じ見せ方
@@ -34,12 +34,15 @@ const MINISTRY_LIKE_TYPES: ReadonlySet<string> = new Set([
   "AbolishedGovernmentOrgan",
 ]);
 
+const SUBSIDY_TYPES: ReadonlySet<string> = new Set(["SubsidyAward", "SubsidyProgram", "SubsidyDisclosure", "BudgetItem"]);
+
 export function kindOf(type: string): EntityKind {
   if (MINISTRY_LIKE_TYPES.has(type)) return "ministry";
   if (type === "BudgetProject") return "project";
   if (type === "Organization") return "organization";
   if (type === "Law") return "law";
   if (type === "Expenditure") return "expenditure";
+  if (SUBSIDY_TYPES.has(type)) return "subsidy";
   return "generic";
 }
 
@@ -64,6 +67,8 @@ export const AMOUNT_PREDICATES: ReadonlySet<string> = new Set([
   "executedAmount",
   "nextYearRequest",
   "carriedOverToNextYear",
+  "awardAmount",
+  "amountBeforeChange",
 ]);
 
 export function isAmountPredicate(predicate: string): boolean {
@@ -197,7 +202,7 @@ export function sortedRelationshipGroups(
  *
  * 見つからない型(例: `Ministry`自身——所管の所管は無い)は`undefined`。
  */
-const MINISTRY_REF_PREDICATES: readonly string[] = ["ministry", "jurisdiction"];
+const MINISTRY_REF_PREDICATES: readonly string[] = ["ministry", "jurisdiction", "grantingMinistry"];
 const MINISTRY_REF_TYPES: readonly string[] = ["Ministry", "GovernmentOrgan", "AbolishedGovernmentOrgan", "Organization"];
 
 export function breadcrumbMinistryRef(entity: EntityDetailResponse): EntityRef | undefined {
@@ -290,9 +295,10 @@ export function directionArrow(direction: Relationship["direction"]): "→" | "�
 const KIND_ONE_LINER: Readonly<Record<EntityKind, string>> = {
   ministry: "この機関が所管する予算事業を、グラフと一覧で確認できます。",
   project: "この予算事業の金額・所管府省・根拠法令・支出の流れを確認できます。",
-  organization: "この組織が支出を受け取った記録を確認できます。",
+  organization: "この組織が国のお金を受け取った記録を確認できます。",
   law: "この法令の所管府省と、根拠として引く予算事業を確認できます。",
   expenditure: "この支出の金額・支払先・属する段を確認できます。",
+  subsidy: "府省が公表した、補助金等の交付決定の記録を確認できます。",
   generic: "この項目の属性と、他の項目とのつながりを確認できます。",
 };
 

@@ -85,13 +85,13 @@ export const LANES: readonly Lane[] = [
     title: "所管",
     types: ["Ministry", "GovernmentOrgan", "AbolishedGovernmentOrgan"],
   },
-  { key: "what", title: "事業", types: ["BudgetProject"] },
+  { key: "what", title: "事業・補助金", types: ["BudgetProject", "SubsidyProgram"] },
   {
     key: "stage",
     title: "段・年度",
     types: ["ExpenditureBlock", "AnnualBudget", "IndirectCost"],
   },
-  { key: "payment", title: "支出", types: ["Expenditure"] },
+  { key: "payment", title: "支出", types: ["Expenditure", "SubsidyAward"] },
   { key: "recipient", title: "支払先", types: [] },
 ];
 
@@ -99,7 +99,7 @@ export const LANES: readonly Lane[] = [
 export const ASIDE_LANE: Lane = {
   key: "aside",
   title: "その他",
-  types: ["UnresolvedReference", "Place", "Concept"],
+  types: ["UnresolvedReference", "Place", "Concept", "SubsidyDisclosure", "BudgetItem"],
 };
 
 const LANE_OF_TYPE: Readonly<Record<string, string>> = Object.fromEntries(

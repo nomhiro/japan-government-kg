@@ -24,11 +24,13 @@ from collections.abc import Callable
 import httpx
 from azure.core.exceptions import AzureError
 
+from jgkg import collect_subsidies
 from jgkg.connectors import egov_law, houjin_bangou
 from jgkg.originals import put
 from jgkg.refresh import (
     JST,
     RAW_ITEMS,
+    SUBSIDY_SOURCE,
     Ambiguous,
     NotReady,
     add_rows,
@@ -93,6 +95,7 @@ class Sources:
 
     def __init__(self, raw, ledger, client: httpx.Client, today: datetime.date):
         self.raw, self.ledger, self.client, self.today = raw, ledger, client, today.isoformat()
+        self.date, self.writer = today, WRITER
         self.rows, self.removed = read_ledger_and_removed(ledger)
 
     def newest(self, source: str) -> dict:
@@ -276,7 +279,7 @@ def build(ledger, builds, call: Call, rows: list[dict], summary: dict, now: date
 def collect(raw, ledger, builds, client: httpx.Client, call: Call, now: datetime.datetime) -> dict:
     summary = {
         "kind": "refresh-run", "writer": WRITER, "started": now.isoformat(), "finished": None,
-        "problems": [], "new": dict.fromkeys(RAW_ITEMS, 0), "build": None,
+        "problems": [], "new": dict.fromkeys([*RAW_ITEMS, SUBSIDY_SOURCE], 0), "build": None,
     }
 
     def attempt(name: str, step: Callable):
@@ -291,6 +294,10 @@ def collect(raw, ledger, builds, client: httpx.Client, call: Call, now: datetime
     for source in RAW_ITEMS:
         new = attempt(source, lambda source=source: again(lambda: sources.take(source)))
         summary["new"][source] = new or 0
+    taken = attempt(SUBSIDY_SOURCE, lambda: collect_subsidies.take(sources, describe))
+    if taken:
+        summary["new"][SUBSIDY_SOURCE] = taken[0]
+        summary["problems"] += taken[1]
     rows = attempt("ledger", lambda: read_ledger(ledger))
     if rows is not None:
         attempt("rs-pc", lambda: check_rs(rows, now))

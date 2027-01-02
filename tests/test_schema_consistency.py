@@ -636,7 +636,30 @@ def _dynamic_predicate_names() -> set[str]:
     """
     from jgkg.rdf import emit
 
-    return {f"budget#{name}" for name in emit.ANNUAL_BUDGET_AMOUNT_PREDICATES}
+    return {f"budget#{name}" for name in emit.ANNUAL_BUDGET_AMOUNT_PREDICATES} | _subsidy_predicate_names()
+
+
+def _subsidy_predicate_names() -> set[str]:
+    """補助金等の交付決定(裁定B144)を実際に書き出し、使われた述語を拾う。"""
+    import io
+
+    from fake_subsidies import HEADER, book, number, row
+
+    from jgkg.rdf import subsidies
+    from jgkg.transform.subsidies import read
+
+    body = book(
+        [*row(), 800, "(項)見本費"], header=[*HEADER, "(改)交付決定額", "支出元項名称"],
+    )
+    document = subsidies.Document("mhlw", "見本省", 2025, "上半期", "https://example.test/1.xlsx", "", read(body))
+    out = io.StringIO()
+    subsidies.emit(
+        [document], {"見本省": number(900)}, lambda _: True, "https://example.test/g", out,
+        lambda *_: ["https://example.test/p"],
+    )  # fmt: skip
+    found = set(re.findall(r"> <[^>]*/def/(budget#[a-z]\w*)> ", out.getvalue()))
+    assert len(found) == 17, found  # 書き出しが減ったら、ここで気づく
+    return found
 
 
 def _predicates_written_by_emit() -> set[str]:

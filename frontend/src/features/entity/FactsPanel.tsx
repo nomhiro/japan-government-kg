@@ -20,7 +20,12 @@ import {
 
 export function FactsPanel({ entity }: { entity: EntityDetailResponse }): JSX.Element {
   const rows = Object.entries(entity.attributes);
-  const allValues = rows.flatMap(([, values]) => values);
+  // 名前のほかに属性の無い物(補助金等)は、そこから出る関係の出典を示す。
+  const allValues = rows.length > 0
+    ? rows.flatMap(([, values]) => values)
+    : Object.values(entity.relationships).flat()
+        .filter((r) => r.direction === "outgoing")
+        .map((r) => ({ value: "", graphs: [r.graph] }));
   const lines = sectionSourceLines(entity.graphs, allValues);
   const showMarkers = lines.length > 1;
   const license = licenseSummary(lines);
@@ -45,6 +50,8 @@ export function FactsPanel({ entity }: { entity: EntityDetailResponse }): JSX.El
                         {i > 0 ? "、" : ""}
                         {isAmountPredicate(predicate) ? (
                           <Amount yen={Number(v.value)} />
+                        ) : predicate === "sourceUrl" && v.value.startsWith("https://") ? (
+                          <a href={v.value} target="_blank" rel="noopener noreferrer">資料を開く</a>
                         ) : (
                           enumValueLabel(predicate, v.value)
                         )}

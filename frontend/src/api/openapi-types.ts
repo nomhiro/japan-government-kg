@@ -148,6 +148,22 @@ export interface components {
             value: string;
         };
         /**
+         * AwardSummary
+         * @description 補助金等の交付決定1件の中身(裁定B144)。
+         *
+         *     **金額を合計してはいけない。** 変更の決定を、変更後の全額でもう1行載せる府省がある。
+         */
+        AwardSummary: {
+            /** Amount */
+            amount: number;
+            /** Amount Before Change */
+            amount_before_change: number | null;
+            /** Decided On */
+            decided_on: string | null;
+            program: components["schemas"]["NamedLink"];
+            recipient: components["schemas"]["NamedLink"];
+        };
+        /**
          * BudgetAndExecution
          * @description CQ14の1行。ある予算年度の内訳と執行。
          *
@@ -316,6 +332,13 @@ export interface components {
             relationships_limit: number;
             /** Relationships Truncated */
             relationships_truncated: boolean;
+            /**
+             * Subsidy Awards
+             * @default {}
+             */
+            subsidy_awards: {
+                [key: string]: components["schemas"]["AwardSummary"];
+            };
             /** Type */
             type: string;
         };
@@ -444,6 +467,13 @@ export interface components {
             fiscal_year: number;
             /** Naive Sum */
             naive_sum: number;
+        };
+        /** NamedLink */
+        NamedLink: {
+            /** Id Path */
+            id_path: string;
+            /** Label */
+            label: string | null;
         };
         /**
          * NeighborhoodResponse

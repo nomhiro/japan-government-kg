@@ -107,7 +107,7 @@ export function assignLanes(
 ): ReadonlyMap<string, string> {
   const recipientTargets = new Set<string>();
   for (const e of edges) {
-    if (e.predicate === "recipient") recipientTargets.add(e.target);
+    if (e.predicate === "recipient" || e.predicate === "awardedTo") recipientTargets.add(e.target);
   }
   const asideTypes: readonly string[] = ASIDE_LANE.types;
   const lane = new Map<string, string>();

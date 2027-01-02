@@ -297,6 +297,23 @@ SOURCES["political-funds-reports"] = Source(
 )
 
 
+# 補助金等の交付決定(裁定B144)。10府省が、それぞれのサイトで公表している
+SOURCES["subsidy-awards"] = Source(
+    id="subsidy-awards",
+    name="府省が公表する補助金等の交付決定",
+    url="https://www.cab.mlit.go.jp/wcab/file/pdf/disclosure_01.pdf",
+    license=PUBLIC_DATA_LICENSE_1_0,
+    license_url=PUBLIC_DATA_LICENSE_1_0_URL,
+    frequency="ondemand",
+    access="scrape",
+    note="府省ごとのExcelとCSV。全体を並べた1つのページは無いので、url には公表の決まり(指針)を置く。"
+         "グラフは府省ごとに分け、出典にはその府省の公表ページを書く(rdf/subsidies.py の described)。"
+         "資料1つずつのURLは、グラフの sourceUrl にある。",
+    expected_cadence_days=None,
+    citation="出典：各府省ホームページ「補助金等の交付決定」",
+)
+
+
 def get_source(source_id: str) -> Source:
     if source_id not in SOURCES:
         raise KeyError(f"未登録のソース: {source_id!r}。sources.py に登録してから使う")

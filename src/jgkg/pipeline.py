@@ -23,6 +23,7 @@ import dataclasses
 import datetime
 import json
 import os
+import shutil
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
@@ -34,7 +35,7 @@ from rdflib import RDF, Dataset, Graph, URIRef
 from jgkg import build, lake, payee_names, sources, uris, validate
 from jgkg.config import get_settings
 from jgkg.connectors import egov_law, houjin_bangou, rs_system
-from jgkg.rdf import emit, stream_emit
+from jgkg.rdf import emit, stream_emit, subsidies
 from jgkg.rdf.provenance import provenance_graph
 from jgkg.transform import law as law_mod
 from jgkg.transform import ministry as ministry_mod
@@ -42,6 +43,7 @@ from jgkg.transform import ministry_succession as succession_mod
 from jgkg.transform import old_ministries
 from jgkg.transform import organization as org_mod
 from jgkg.transform import rs as rs_mod
+from jgkg.transform.subsidies import ProjectsByItem
 
 # 全法人の別グラフ(Task 8)のグラフID部分。「houjin-bangou」と同じ取得済み
 # スナップショットから作る別グラフなので、sources.pyに新しいソースを登録する
@@ -141,6 +143,8 @@ _SINGLE_FILE_SOURCE_FILENAMES: dict[str, str] = {
 
 class PipelineReport(BaseModel):
     release: str
+    # 補助金の交付決定の件数(裁定B144)。載せなかった理由ごとの行数も入る。源が無い版では None
+    subsidies: dict[str, int] | None = None
     # 入力スナップショットの非空行数。**破損や欠落の検知に使うのはこれと
     # organizations の差(rows_rejected)である**
     rows_seen: int
@@ -936,6 +940,29 @@ def _rs_paths_by_year(fetched_on: datetime.date) -> dict[str, dict[str, Path]]:
     return dict(sorted(by_year.items()))
 
 
+def _projects_by_item(
+    rs_paths: Mapping[str, Mapping[str, Path]],
+    documents: list[subsidies.Document],
+    known: set[str],
+) -> Callable[[str, str, str, str], Iterable[str]]:
+    """補助金の科目から、同じ科目を使う事業のURIを引く。一番新しいシートの年度だけを見る。
+
+    予算科目の表(2-2)が無い版では、何も返さない。
+    """
+    year = max(rs_paths, default="")
+    table = rs_paths.get(year, {}).get("budget_detail")
+    if table is None:
+        return lambda *_: ()
+    found = ProjectsByItem(table, {d.fiscal_year for d in documents})
+
+    def used_by(ministry: str, account: str, kou: str, moku: str) -> Iterator[str]:
+        for project in found(ministry, account, kou, moku):
+            if (uri := uris.budget_uri(year, project)) in known:
+                yield uri
+
+    return used_by
+
+
 def _rs_group_paths(fetched_on: datetime.date, year: str | None = None) -> dict[str, Path]:
     """1つの年度の原本。2つ以上の年度があるのに `year` を渡さなければ止まる。"""
     by_year = _rs_paths_by_year(fetched_on)
@@ -1671,6 +1698,16 @@ def run(
                 if (v := line.recipient_houjin_bangou) and v.isdigit()
             }
 
+    # 補助金の交付決定(裁定B144)。交付先の法人も、法人の台帳から読む範囲に入れる。
+    # 台帳に無い版もあるので、無ければ何もしない
+    subsidy_documents: list[subsidies.Document] = []
+    if subsidies.SOURCE_ID in fetched_on:
+        if not include_all_corporations:
+            raise ValueError("補助金を載せるには、法人グラフ(include_all_corporations)が要る")
+        subsidy_documents = subsidies.load(fetched_on[subsidies.SOURCE_ID])
+        if payee_houjin_bangou is not None:
+            payee_houjin_bangou |= subsidies.numbers(subsidy_documents)
+
     # =========================================================================
     # Task 8: 全法人のストリーミング投入(フラグON時のみ)。
     #
@@ -1963,6 +2000,34 @@ def run(
         ):
             meta.add(triple)
 
+    subsidy_report: subsidies.Emitted | None = None
+    subsidy_graphs: dict[str, Path] = {}
+    if subsidy_documents and corporations_all_quarantined == 0:
+        assert stream_stats is not None and stream_stats.houjin_bangou_seen is not None
+        project_class = URIRef(uris.term_uri("budget", "BudgetProject"))
+        known_projects = {str(s) for s, *_ in ds.quads((None, RDF.type, project_class, None))}
+        if carried_rs_graph is not None:
+            known_projects |= {str(s) for s in carried_rs_graph.subjects(RDF.type, project_class)}
+        used_by = _projects_by_item(rs_paths or {}, subsidy_documents, known_projects)
+        meta = ds.graph(URIRef(f"{settings.base_uri}/graph/provenance"))
+        subsidy_report = subsidies.Emitted()
+        for office, of_office in subsidies.by_office(subsidy_documents).items():
+            graph_uri, description = subsidies.described(
+                office, of_office, fetched_on[subsidies.SOURCE_ID]
+            )
+            path = subsidy_graphs[graph_uri] = out_dir / f"{subsidies.SOURCE_ID}-{office}.nq"
+            with path.open("w", encoding="utf-8", newline="\n") as f:
+                subsidy_report.add(subsidies.emit(
+                    of_office, {m.name: m.houjin_bangou for m in ministries},
+                    _houjin_bangou_exists_test(stream_stats.houjin_bangou_seen), graph_uri, f, used_by,
+                ))  # fmt: skip
+            # 取った時に読めることは確かめてある。ここで通らないのはコードの誤りなので、隔離せずに止める
+            for r in validate.validate_stream(path, SHAPES_DIR, Path(settings.quarantine_dir)):
+                if not r.conforms:
+                    raise ValueError(f"補助金のグラフがSHACLに通らない(違反{r.violation_count}件)")
+            for triple in description:
+                meta.add(triple)
+
     results = validate.validate_dataset(ds, SHAPES_DIR)
     quarantined = [r for r in results if not r.conforms]
     if quarantined:
@@ -2058,6 +2123,13 @@ def run(
         # 中間ファイルは事実上の隔離物として残る(バッチ単位の違反レポートとは
         # 別に、入力全体を再現できる状態を保つ意味がある)
         all_corporations_nq_path.unlink()
+    for path in subsidy_graphs.values():
+        with (
+            path.open("r", encoding="utf-8") as src,
+            (out_dir / "kg.nq").open("a", encoding="utf-8", newline="\n") as dst,
+        ):
+            shutil.copyfileobj(src, dst)
+        path.unlink()
 
     # 裁定B128: 団体と確かめられない支払先名を外す。**kg.nqへの追記がすべて
     # 終わった後に当てる** —— 据え置いたグラフも法人の登録名も、ここで初めて揃う
@@ -2075,6 +2147,7 @@ def run(
         # `clean`(rdflib Dataset)には載っていないが、kg.nqには実際に
         # 追記されたグラフなので、manifestが渡す一覧に手動で足す
         surviving_graphs = sorted(surviving_graphs + [all_corporations_graph_uri])
+    surviving_graphs = sorted([*surviving_graphs, *subsidy_graphs])
     # **成果物に残ったソースだけを sources に載せる。** グラフが隔離されたのに
     # 「このソースはこの日付のデータを含む」と書くと、manifest が嘘をつく
     # (`--allow-partial` で出荷したときに実際に起きる)。落ちたことは
@@ -2097,10 +2170,12 @@ def run(
         effective_source_dates["rs-system"] = (
             rs_carry_date if rs_carry_date is not None else rs_date
         )
+    if subsidies.SOURCE_ID in fetched_on:
+        effective_source_dates[subsidies.SOURCE_ID] = fetched_on[subsidies.SOURCE_ID]
     surviving_sources = {
         sid: d.isoformat()
         for sid, d in effective_source_dates.items()
-        if uris.graph_uri(sid, d) in surviving_graphs
+        if uris.graph_uri(sid, d) in surviving_graphs or (sid == subsidies.SOURCE_ID and subsidy_graphs)
     }
     quarantined_sources = sorted(set(effective_source_dates) - set(surviving_sources))
 
@@ -2172,6 +2247,7 @@ def run(
         report_graph_mismatches.extend(project_amount_mismatches)
 
     return PipelineReport(
+        subsidies=None if subsidy_report is None else subsidy_report.counts(),
         # リリース名は**成果物ディレクトリのbasename**(Ruling B31)。
         # 以前は`max(fetched_on.values())`(=最も新しいソース取得日)だったが、
         # これは「リリースの同一性」ではなく「ソースの鮮度」であり、同じ日に

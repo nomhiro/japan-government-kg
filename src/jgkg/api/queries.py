@@ -20,11 +20,13 @@ from jgkg.api.kgclient import (
 )
 from jgkg.api.models import (
     AttributeValue,
+    AwardSummary,
     DescribingValue,
     EntityDetailResponse,
     EntityRef,
     GraphEdge,
     IncomingTotal,
+    NamedLink,
     NeighborhoodResponse,
     PathResponse,
     Provenance,
@@ -105,6 +107,9 @@ ENTITY_RELATIONSHIPS_MAX_LIMIT = 200
 IDENTIFYING_PREDICATES: dict[str, str] = {
     "AnnualBudget": "budget:budgetFiscalYear",
     "UnresolvedReference": "core:unresolved_text",
+    # 裁定B144: 交付決定と公表資料は、原本に名前が無い
+    "SubsidyAward": "budget:awardAmount",
+    "SubsidyDisclosure": "budget:coveredPeriod",
 }
 
 
@@ -120,6 +125,7 @@ _SEARCHABLE_TYPES: tuple[str, ...] = (
     "org:AbolishedGovernmentOrgan",
     "law:Law",
     "budget:BudgetProject",
+    "budget:SubsidyProgram",
 )
 
 #: 型の特定さの順位(先頭ほど具体的)。**なぜ必要か**: 名前付きグラフの
@@ -151,7 +157,24 @@ _TYPE_SPECIFICITY: tuple[str, ...] = (
     # (表示名を持たない)が、`/entity`で辿れる必要があるためここには入れる
     "AnnualBudget",
     "BudgetProject",
+    # 裁定B144で追加。名前で探せるのは補助金等(SubsidyProgram)だけ
+    "SubsidyAward",
+    "SubsidyProgram",
+    "SubsidyDisclosure",
+    "BudgetItem",
     "UnresolvedReference",
+)
+
+#: 補助金等のグラフだけが使う、物と物をつなぐ述語(裁定B144)。**入ってくる向きでは、
+#: ほかの関係と上限を分け、図と経路では後に回す。** 1つの府省や補助金に数千本が集まるので、
+#: 同じ上限で述語の順に取ると、前から見せていた予算事業や支出を押し出す
+SUBSIDY_PREDICATES: tuple[str, ...] = (
+    "budget:awardedTo",
+    "budget:chargedTo",
+    "budget:grantingMinistry",
+    "budget:inDisclosure",
+    "budget:underProgram",
+    "budget:usedByProject",
 )
 
 
@@ -329,7 +352,7 @@ SELECT ?entity ?type ?label ?lawNum ?prefectureName ?cityName ?fiscalYear ?minis
   OPTIONAL {{ ?entity org:prefectureName ?prefectureName }}
   OPTIONAL {{ ?entity org:cityName ?cityName }}
   OPTIONAL {{ ?entity budget:fiscalYear ?fiscalYear }}
-  OPTIONAL {{ ?entity budget:ministry/skos:prefLabel ?ministryName }}
+  OPTIONAL {{ ?entity (budget:ministry|budget:grantingMinistry)/skos:prefLabel ?ministryName }}
 }}
 ORDER BY ?rank ?label DESC(?fiscalYear) ?entity
 LIMIT {fetch_limit}
@@ -364,6 +387,8 @@ def _derive_summary(
             return f"{fiscal_year}年度・{ministry_name}"
         if fiscal_year:
             return f"{fiscal_year}年度"
+        return ministry_name
+    if type_local == "SubsidyProgram":
         return ministry_name
     return None
 
@@ -559,14 +584,81 @@ def _build_relationship_edges_query(
     達すると、所管府省や根拠法令が1件も返らず、画面が「記録されていません」
     と事実と違うことを書いた。`fetch_limit`は必須の引数にし、片方だけ
     上限を付け忘れることを防ぐ。
+
+    入ってくる補助金等の関係は含めない(`_build_subsidy_edges_query` が取る)。
     """
+    apart = (
+        f"FILTER(?p NOT IN ({', '.join(SUBSIDY_PREDICATES)}))" if direction == "incoming" else ""
+    )
     return _prefixes(base_uri) + f"""
 SELECT ("{direction}" AS ?direction) ?p ?other ?g ?source ?fetchedOn ?license WHERE {{
   {_edge_pattern(entity_iri, direction)}
+  {apart}
 }}
 ORDER BY ?p {_NEWEST_SHEET_FIRST} ?other ?g
 LIMIT {fetch_limit}
 """
+
+
+def _build_subsidy_edges_query(base_uri: str, entity_iri: str, fetch_limit: int) -> str:
+    """入ってくる補助金等の関係(裁定B144)。
+
+    交付決定は新しい年度から、同じ年度では額の大きい順に取る。府省では、資料、補助金等、
+    科目の順に取る。
+    """
+    return _prefixes(base_uri) + f"""
+SELECT ("incoming" AS ?direction) ?p ?other ?g ?source ?fetchedOn ?license WHERE {{
+  VALUES ?p {{ {" ".join(SUBSIDY_PREDICATES)} }}
+  GRAPH ?g {{ ?other ?p {entity_iri} }}
+  ?g prov:wasDerivedFrom ?source ;
+     prov:generatedAtTime ?fetchedOn ;
+     dcterms:rights ?license .
+  OPTIONAL {{ ?other budget:awardAmount ?amount }}
+  OPTIONAL {{ ?other skos:prefLabel ?name }}
+  OPTIONAL {{ ?other budget:coveredPeriod ?period }}
+  BIND(SUBSTR(STRAFTER(STR(?other), "/id/subsidy-award/"), 1, 4) AS ?year)
+  BIND(IF(BOUND(?period), 0, IF(CONTAINS(STR(?other), "/id/subsidy-program/"), 1, 2)) AS ?kind)
+}}
+ORDER BY ?p DESC(?year) ?kind DESC(?amount) DESC(?period) ?name ?other ?g
+LIMIT {fetch_limit}
+"""
+
+
+def _build_award_query(base_uri: str, uris: Iterable[str]) -> str:
+    values = " ".join(f"<{u}>" for u in uris)
+    return _prefixes(base_uri) + f"""
+SELECT ?award ?amount ?before ?decidedOn ?program ?programName ?recipient ?recipientName WHERE {{
+  VALUES ?award {{ {values} }}
+  ?award budget:awardAmount ?amount ;
+         budget:underProgram ?program ;
+         budget:awardedTo ?recipient .
+  OPTIONAL {{ ?award budget:amountBeforeChange ?before }}
+  OPTIONAL {{ ?award budget:decidedOn ?decidedOn }}
+  OPTIONAL {{ ?program skos:prefLabel ?programName }}
+  OPTIONAL {{ ?recipient skos:prefLabel ?recipientName }}
+}}
+"""
+
+
+def _subsidy_awards(client: KGClient, base_uri: str, uris: Iterable[str]) -> dict[str, AwardSummary]:
+    """交付決定の中身。名前を持たないので、一覧に金額だけが並ばないように添える。"""
+    wanted = sorted(uris)
+    if not wanted:
+        return {}
+    found: dict[str, AwardSummary] = {}
+    for row in client.query(_build_award_query(base_uri, wanted)):
+        award, program, recipient = (_value(row, k) or "" for k in ("award", "program", "recipient"))
+        before = _value(row, "before")
+        # 同じ法人の名前は、複数のグラフにあっても1つの値なので、行は増えない。
+        # 名前が2つある法人があっても、最初の1つに決める
+        found.setdefault(award, AwardSummary(
+            amount=int(_value(row, "amount") or 0),
+            amount_before_change=None if before is None else int(before),
+            decided_on=_value(row, "decidedOn"),
+            program=NamedLink(id_path=_id_path(base_uri, program), label=_value(row, "programName")),
+            recipient=NamedLink(id_path=_id_path(base_uri, recipient), label=_value(row, "recipientName")),
+        ))
+    return found
 
 
 def _build_incoming_totals_query(base_uri: str, entity_iri: str) -> str:
@@ -696,10 +788,15 @@ def get_entity_detail(
     incoming_rows = client.query(
         _build_relationship_edges_query(base_uri, entity_iri, "incoming", limit + 1)
     )
+    subsidy_rows = client.query(_build_subsidy_edges_query(base_uri, entity_iri, limit + 1))
     truncated = (
-        len(incoming_rows) > limit or len(outgoing_rows) > ENTITY_RELATIONSHIPS_MAX_LIMIT
+        len(incoming_rows) > limit
+        or len(subsidy_rows) > limit
+        or len(outgoing_rows) > ENTITY_RELATIONSHIPS_MAX_LIMIT
     )
-    kept_edges = outgoing_rows[:ENTITY_RELATIONSHIPS_MAX_LIMIT] + incoming_rows[:limit]
+    kept_edges = (
+        outgoing_rows[:ENTITY_RELATIONSHIPS_MAX_LIMIT] + incoming_rows[:limit] + subsidy_rows[:limit]
+    )
 
     related_uris = {_value(r, "other") for r in kept_edges if _value(r, "other")}
     related_refs = _hydrate_entity_refs(client, base_uri, related_uris)
@@ -762,6 +859,9 @@ def get_entity_detail(
         attributes=attributes,
         relationships=relationships,
         graphs=graphs,
+        subsidy_awards=_subsidy_awards(
+            client, base_uri, (r.id for r in related_refs.values() if r.type == "SubsidyAward")
+        ),
         incoming_totals=_incoming_totals(client, base_uri, entity_iri),
         relationships_limit=limit,
         relationships_truncated=truncated,
@@ -995,8 +1095,9 @@ SELECT ?direction ?p ?other ?g WHERE {{
   FILTER(?p NOT IN ({excluded}))
   FILTER(isIRI(?other))
   FILTER(STRSTARTS(STR(?other), "{base_uri}/id/"))
+  BIND(?direction = "incoming" && ?p IN ({", ".join(SUBSIDY_PREDICATES)}) AS ?later)
 }}
-ORDER BY ?direction ?p {_NEWEST_SHEET_FIRST} ?other
+ORDER BY ?later ?direction ?p {_NEWEST_SHEET_FIRST} ?other
 LIMIT {fanout_limit + 1}
 """
 

@@ -15,7 +15,7 @@ export function PrivacyPage(): JSX.Element {
       <Section page title="集めている資料と、個人情報の扱い">
         <div className="jg-stack jg-stack--7">
           <p>
-            このサイトは、国の機関が公開している資料(行政事業レビュー、法令、法人番号、組織の資料、政治資金収支報告書)を集め、保存しています。政府による公式のサイトではありません。
+            このサイトは、国の機関が公開している資料(行政事業レビュー、補助金等の交付決定、法令、法人番号、組織の資料、政治資金収支報告書)を集め、保存しています。政府による公式のサイトではありません。
           </p>
           <div className="jg-stack jg-stack--3">
             <h3 className="jg-h3">使う目的</h3>

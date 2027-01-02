@@ -9,6 +9,7 @@ collector のグループにある部品だけで動く。
 import datetime
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping
 
 from jgkg.connectors.rs_system import filename_for
@@ -17,6 +18,8 @@ from jgkg.transform.rs import OPTIONAL_GROUPS, REQUIRED_GROUPS
 
 RS_SOURCE = "rs-system"
 RS_GROUPS = REQUIRED_GROUPS + OPTIONAL_GROUPS
+# 予算科目の表(2-2)。補助金と同じ科目を使う事業を探すために使う(裁定B144)。無くても版を作れる
+RS_EXTRA_GROUPS = ("budget_detail",)
 RAW_ITEMS = {
     "houjin-bangou": "zenken.zip",
     "egov-law": "laws.jsonl",
@@ -27,6 +30,15 @@ WRITERS = ("public-sources", "rs-pc", "owner")
 JST = datetime.timezone(datetime.timedelta(hours=9))
 # 後にあるほど優先する。合格を置いた後に落ちた版は、合格にしない。
 STATES = ("started", "passed", "failed")
+
+
+SUBSIDY_SOURCE = "subsidy-awards"
+SUBSIDY_INDEX = "index.json"
+
+
+def is_subsidy_item(name: str) -> bool:
+    """補助金の一式に入るファイル名。一覧のほかは、sha256を名前にする。"""
+    return name == SUBSIDY_INDEX or re.fullmatch(r"[0-9a-f]{64}", name) is not None
 
 
 class NotReady(Exception):
@@ -86,7 +98,7 @@ def add_rows(
         return None
     body = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
     at = (now or datetime.datetime.now(datetime.UTC)).astimezone(datetime.UTC)
-    for later in range(10):
+    for later in range(30):
         stamp = at + datetime.timedelta(seconds=later)
         name = f"{stamp:%Y%m%dT%H%M%SZ}-{writer}.jsonl"
         try:
@@ -102,9 +114,17 @@ def rs_items(years: Iterable[int]) -> list[str]:
     return [filename_for(group, year) for year in years for group in RS_GROUPS]
 
 
+def rs_extra_items(years: Iterable[int]) -> list[str]:
+    return [filename_for(group, year) for year in years for group in RS_EXTRA_GROUPS]
+
+
 def latest_rs_set(rows: list[dict]) -> dict | None:
     """一番新しい `rs-set` の行。取得日が同じなら後に書いた行。無ければ None。"""
-    found = [row for row in rows if row.get("kind") == "rs-set"]
+    return latest_set(rows, "rs-set")
+
+
+def latest_set(rows: list[dict], kind: str) -> dict | None:
+    found = [row for row in rows if row.get("kind") == kind]
     return max(reversed(found), key=lambda row: row["fetched_on"], default=None)
 
 
@@ -128,13 +148,27 @@ def latest_inputs(rows: list[dict]) -> dict:
         inputs[source] = {"fetched_on": day, "files": {item: _file(found[-1])}}
 
     rs = latest_rs_set(rows)
-    if rs is None or not rs["years"] or set(rs["files"]) != set(rs_items(rs["years"])):
+    if rs is None or not rs["years"]:
+        raise NotReady(RS_SOURCE)
+    needed, extra = set(rs_items(rs["years"])), set(rs_extra_items(rs["years"]))
+    if set(rs["files"]) not in (needed, needed | extra):
         raise NotReady(RS_SOURCE)
     held = {(r["item"], r["sha256"]) for r in rows if r.get("source") == RS_SOURCE}
     if any((item, file["sha256"]) not in held for item, file in rs["files"].items()):
         raise NotReady(RS_SOURCE)
     files = {item: _file(file) for item, file in sorted(rs["files"].items())}
     inputs[RS_SOURCE] = {"fetched_on": rs["fetched_on"], "files": files}
+
+    # 補助金は、取り始める前の台帳には無い。無ければ入れず、今までと同じ版を作る
+    if subsidy := latest_set(rows, "subsidy-set"):
+        held = {(r["item"], r["sha256"]) for r in rows if r.get("source") == SUBSIDY_SOURCE}
+        found = subsidy["files"]
+        if SUBSIDY_INDEX not in found or any((i, f["sha256"]) not in held for i, f in found.items()):
+            raise NotReady(SUBSIDY_SOURCE)
+        inputs[SUBSIDY_SOURCE] = {
+            "fetched_on": subsidy["fetched_on"],
+            "files": {item: _file(file) for item, file in sorted(found.items())},
+        }
     return inputs
 
 
@@ -151,8 +185,10 @@ def input_key(inputs: Mapping) -> str:
 
 
 def rs_key(inputs: Mapping) -> str:
-    """RSの分だけの `input_key`。"""
-    return input_key({RS_SOURCE: inputs[RS_SOURCE]})
+    """RSの分だけの `input_key`。予算科目の表だけが変わっても、急いで版を作らない。"""
+    extra = set(rs_extra_items(range(2024, 2100)))
+    files = {item: file for item, file in inputs[RS_SOURCE]["files"].items() if item not in extra}
+    return input_key({RS_SOURCE: {"files": files}})
 
 
 def latest_request(rows: list[dict]) -> dict | None:

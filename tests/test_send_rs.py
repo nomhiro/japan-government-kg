@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fake_box import Box, http_error
+from fake_box import Box, http_error, ready_rows
 
 from jgkg import refresh
 from jgkg.connectors.rs_system import filename_for, url_for
@@ -44,7 +44,7 @@ class Site:
         self.asked: list[str] = []
         self.refused = ""
         for year in years:
-            for group in refresh.RS_GROUPS:
+            for group in mod.GROUPS:
                 self.publish(group, year, "first")
 
     def publish(self, group: str, year: int, text: str | bytes, etag: str | None = None) -> None:
@@ -69,7 +69,7 @@ def known(site: Site, raw: Box, *years: int, etag: str | None = None) -> Box:
     """`site` の今の中身を、2026-12-30に取った台帳。"""
     rows = []
     for year in years:
-        for group in refresh.RS_GROUPS:
+        for group in mod.GROUPS:
             url = str(httpx.URL(url_for(group, year)))
             digest = sha256(site.files[url])
             raw.data[f"rs-system/{digest}"] = site.files[url]
@@ -108,7 +108,7 @@ def test_nothing_is_downloaded_while_the_etags_are_the_same(world):
     before = len(ledger.data)
     check = run(site, raw, ledger)
     assert (check["ok"], check["changed"], check["problems"]) == (True, False, [])
-    assert site.asked == ["HEAD"] * 15
+    assert site.asked == ["HEAD"] * 18
     assert len(ledger.data) == before + 1
 
 
@@ -118,9 +118,9 @@ def test_one_changed_file_fetches_every_year_again_on_one_date(world):
     assert run(site, raw, ledger)["changed"] is True
     rs_set = latest(ledger)
     assert (rs_set["fetched_on"], rs_set["years"]) == ("2027-01-04", [2025, 2026])
-    assert set(rs_set["files"]) == set(refresh.rs_items([2025, 2026]))
+    assert set(rs_set["files"]) == {*refresh.rs_items([2025, 2026]), *refresh.rs_extra_items([2025, 2026])}
     new = [r for r in ledger.rows() if r.get("runner") == "rs-pc"]
-    assert len(new) == 10
+    assert len(new) == 12
     assert {r["fetched_on"] for r in new} == {"2027-01-04"}
     for row in new:
         assert sha256(raw.data[row["blob"]]) == row["sha256"] == rs_set["files"][row["item"]]["sha256"]
@@ -145,14 +145,30 @@ def test_the_same_contents_keep_the_date_and_only_learn_the_etags():
     assert "GET" not in site.asked
 
 
-@pytest.mark.parametrize("out", [0, 4, 5])
-def test_the_next_year_counts_only_when_all_five_are_out(world, out):
+def test_the_table_of_items_is_added_to_a_set_that_does_not_have_it(world):
     site, raw, ledger = world
-    for group in refresh.RS_GROUPS[:out]:
+    rows = ledger.rows()
+    for item in refresh.rs_extra_items([2025, 2026]):
+        del rows[-1]["files"][item]
+    ledger.data = {"20261231T000000Z.jsonl": "".join(json.dumps(r) + "\n" for r in rows).encode()}
+    before = refresh.rs_key(refresh.latest_inputs(rows + _others()))
+    assert run(site, raw, ledger)["changed"] is True
+    assert set(latest(ledger)["files"]) >= set(refresh.rs_extra_items([2025, 2026]))
+    assert refresh.rs_key(refresh.latest_inputs(ledger.rows() + _others())) == before
+
+
+def _others() -> list[dict]:
+    return [r for r in ready_rows("2026-12-30") if r.get("source") in refresh.RAW_ITEMS]
+
+
+@pytest.mark.parametrize("out", [0, 5, 6])
+def test_the_next_year_counts_only_when_all_six_are_out(world, out):
+    site, raw, ledger = world
+    for group in mod.GROUPS[:out]:
         site.publish(group, 2027, "first")
     check = run(site, raw, ledger)
-    assert (check["ok"], check["changed"]) == (True, out == 5)
-    assert latest(ledger)["years"] == ([2025, 2026, 2027] if out == 5 else [2025, 2026])
+    assert (check["ok"], check["changed"]) == (True, out == 6)
+    assert latest(ledger)["years"] == ([2025, 2026, 2027] if out == 6 else [2025, 2026])
 
 
 def _page_instead_of_zip(site):
