@@ -1,9 +1,11 @@
 """自動化の共通部品の検査。ネットワークにもAzureにも出ない。"""
 import datetime
 import json
+import re
 import subprocess
 import sys
 import types
+from pathlib import Path
 
 import pytest
 from fake_box import Box, raw_row, ready_rows
@@ -222,3 +224,12 @@ def test_the_boxes_send_in_one_piece_and_come_back_in_order(monkeypatch):
     monkeypatch.setitem(sys.modules, "azure.storage.blob", types.SimpleNamespace(BlobServiceClient=Service))
     assert refresh.boxes("https://example.test", None, "raw", "ledger") == ("raw", "ledger")
     assert (asked["url"], asked["max_single_put_size"]) == ("https://example.test", MAX_BYTES)
+
+
+def test_originals_access_covers_every_source():
+    """源を足したのに、置き場の権限を足し忘れると、取得ジョブも版づくりも403で止まる。"""
+    bicep = (Path(__file__).parents[1] / "infra/refresh/originals-access.bicep").read_text(encoding="utf-8")
+    collected = set(re.findall(r"\\'([a-z-]+)/\*\\'", re.search(r"^var collected = .*$", bicep, re.MULTILINE)[0]))
+    built = set(re.findall(r"\\'([a-z-]+)/\*\\'", re.search(r"^var built = .*$", bicep, re.MULTILINE)[0]))
+    assert collected == {*refresh.RAW_ITEMS, refresh.SUBSIDY_SOURCE}
+    assert built == {refresh.RS_SOURCE}

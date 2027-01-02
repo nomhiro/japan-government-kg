@@ -7,7 +7,7 @@ param collectorPrincipalId string
 
 var action = 'Microsoft.Storage/storageAccounts/blobServices/containers/blobs'
 var blobDataReader = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1')
-var collected = '\'houjin-bangou/*\', \'egov-law/*\', \'egov-law-data/*\''
+var collected = '\'houjin-bangou/*\', \'egov-law/*\', \'egov-law-data/*\', \'subsidy-awards/*\''
 
 // 名前が決めた源で始まる物だけに限る条件。操作ごとに1つ書き、AND でつなぐ
 func only(operation string, attribute string, allowed string) string =>
